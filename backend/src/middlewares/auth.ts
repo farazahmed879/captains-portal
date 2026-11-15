@@ -60,10 +60,40 @@ export const authenticate = async (
       phone: user.phone || undefined,
       playerId: user.playerId ? user.playerId.toString() : undefined,
     };
+
+    // Player accounts see only their own ledger. Deny by default: anything not on this short
+    // list (including every endpoint added later) is refused.
+    if (user.role === UserRole.PLAYER && !isAllowedForPlayer(req.method, req.originalUrl, req.user.playerId)) {
+      res.status(403).json({ success: false, message: 'Players can only view their own ledger.' });
+      return;
+    }
     next();
   } catch (error) {
     next(error);
   }
+};
+
+/**
+ * The only requests a player account may make: read/update its own sign-in profile, change its
+ * password, and read its own player record (which carries the full fee ledger). Matched exactly
+ * against the raw URL, so case, encoding or extra path segments never slip through.
+ */
+const isAllowedForPlayer = (method: string, originalUrl: string, playerId?: string): boolean => {
+  const path = originalUrl.split('?')[0];
+  if (method === 'GET' && path === '/api/auth/me') return true;
+  if (method === 'PUT' && (path === '/api/auth/me' || path === '/api/auth/password')) return true;
+  // Own notifications (the service only ever reads/writes the caller's own)
+  if (method === 'GET' && (path === '/api/notifications' || path === '/api/notifications/push/key')) return true;
+  if (
+    method === 'POST' &&
+    ['/api/notifications/read', '/api/notifications/push/subscribe', '/api/notifications/push/unsubscribe'].includes(path)
+  ) {
+    return true;
+  }
+  if (method === 'GET' && playerId && (path === `/api/players/${playerId}` || path === `/api/players/${playerId}/profile`)) {
+    return true;
+  }
+  return false;
 };
 
 const ADMIN_ROLES: string[] = [UserRole.SUPER_ADMIN, UserRole.ADMIN];
@@ -96,6 +126,24 @@ export const requireWriteAccess = (
   }
   if (!req.user || !WRITE_ROLES.includes(req.user.role)) {
     res.status(403).json({ success: false, message: 'You have read-only access.' });
+    return;
+  }
+  next();
+};
+
+/** Captains, treasurers and admins only, for every method (e.g. managing player sign-ins). */
+export const requireStaff = (req: AuthRequest, res: Response, next: NextFunction): void => {
+  if (!req.user || !WRITE_ROLES.includes(req.user.role)) {
+    res.status(403).json({ success: false, message: 'Only captains, treasurers and admins can do this.' });
+    return;
+  }
+  next();
+};
+
+/** Super admin only (stricter than requireSuperAdmin, which also lets admins in). */
+export const requireOwner = (req: AuthRequest, res: Response, next: NextFunction): void => {
+  if (!req.user || req.user.role !== UserRole.SUPER_ADMIN) {
+    res.status(403).json({ success: false, message: 'Only the super admin can do this.' });
     return;
   }
   next();

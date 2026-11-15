@@ -5,6 +5,7 @@ import { Match } from '../models/Match';
 import { Player } from '../models/Player';
 import { findInvalidTenantRef } from '../utils/tenantGuard';
 import { asyncHandler } from '../utils/asyncHandler';
+import { notificationService } from '../services/notification.service';
 
 export const createPayment = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { matchId, playerId, feeAssigned, feePaid, paymentMethod, paymentDate, notes } = req.body;
@@ -32,6 +33,9 @@ export const createPayment = asyncHandler(async (req: AuthRequest, res: Response
   const paid = Number(feePaid) || 0;
   const status = paid >= assigned && assigned > 0 ? 'paid' : paid > 0 ? 'partial' : 'pending';
 
+  // New to the squad (not just a fee edit)? Then the player is told they are in the match.
+  const isNewToSquad = !(await MatchPayment.exists({ matchId, playerId, tenantId: req.user?.tenantId }));
+
   const payment = await MatchPayment.findOneAndUpdate(
     { matchId, playerId, tenantId: req.user?.tenantId },
     {
@@ -54,6 +58,16 @@ export const createPayment = asyncHandler(async (req: AuthRequest, res: Response
     { _id: matchId, tenantId: req.user?.tenantId },
     { $addToSet: { squadPlayerIds: playerId } }
   );
+
+  if (isNewToSquad) {
+    // Not awaited: a notification problem must never block saving the squad.
+    void notificationService.notifyAddedToMatch(
+      req.user!.tenantId,
+      match,
+      [{ playerId: String(playerId), fee: assigned }],
+      req.user!.id
+    );
+  }
 
   res.status(201).json({ success: true, payment });
 });

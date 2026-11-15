@@ -10,7 +10,7 @@ import { Header } from '../../../components/Header';
 import { fetchApi } from '../../../lib/api';
 import { formatDate, formatNumber } from '../../../lib/format';
 import { confirmDelete, showToast } from '../../../lib/alerts';
-import { Button, Badge, Input, Textarea, Modal, DataTable } from '../../../components/ui';
+import { Button, Badge, DataTable } from '../../../components/ui';
 import { DetailPageSkeleton } from '../../../components/ui/Skeleton';
 import { EditTournamentModal } from '../../../components/EditTournamentModal';
 import { CreateMatchModal } from '../../../components/CreateMatchModal';
@@ -21,6 +21,8 @@ import { TournamentSponsorsSection } from '../../../components/TournamentSponsor
 import { getTournamentStatusVariant } from '../../../constants/badgeVariants';
 import { getTournamentExtraPaymentColumns, getTournamentMatchColumns } from '../../../columns/tournamentDetailColumns';
 import { DetailNav } from '../../../components/DetailNav';
+import { TournamentCharts } from '../../../components/detail-charts';
+import { ExtraPaymentModal } from '../../../components/ExtraPaymentModal';
 
 const statLabel: React.CSSProperties = {
   fontSize: '11px',
@@ -50,11 +52,6 @@ export default function TournamentDetailPage() {
   const [isMomModalOpen, setIsMomModalOpen] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'matches' | 'extra_payments' | 'sponsors'>('matches');
   const [isExtraPaymentOpen, setIsExtraPaymentOpen] = useState<boolean>(false);
-  const [extraTitle, setExtraTitle] = useState<string>('');
-  const [extraAmount, setExtraAmount] = useState<number | ''>('');
-  const [extraDate, setExtraDate] = useState<string>(new Date().toISOString().split('T')[0]);
-  const [extraNotes, setExtraNotes] = useState<string>('');
-  const [isSavingExtra, setIsSavingExtra] = useState<boolean>(false);
 
   const tournamentQuery = useQuery({
     queryKey: queryKeys.tournament(id),
@@ -162,46 +159,6 @@ export default function TournamentDetailPage() {
     queryClient.invalidateQueries({ queryKey: ['matches'] });
     queryClient.invalidateQueries({ queryKey: ['expenses'] });
     queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-  };
-
-  const handleAddExtraPayment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!extraAmount || Number(extraAmount) <= 0) {
-      showToast.error('Please enter a valid payment amount.');
-      return;
-    }
-    const teamIdVal = data?.tournament?.teamId?._id || data?.tournament?.teamId;
-    if (!teamIdVal) {
-      showToast.error('Tournament team not found.');
-      return;
-    }
-    setIsSavingExtra(true);
-    try {
-      const res = await fetchApi<{ success: boolean }>('/expenses', {
-        method: 'POST',
-        body: JSON.stringify({
-          teamId: teamIdVal,
-          tournamentId: id,
-          category: 'tournament_entry_fee',
-          title: extraTitle.trim() || 'Extra Tournament Payment',
-          amount: Number(extraAmount),
-          expenseDate: extraDate || new Date().toISOString(),
-          description: extraNotes.trim() || undefined,
-        }),
-      });
-      if (res.success) {
-        showToast.success('Extra tournament payment recorded!');
-        setExtraTitle('');
-        setExtraAmount('');
-        setExtraNotes('');
-        setIsExtraPaymentOpen(false);
-        invalidateData();
-      }
-    } catch (err: any) {
-      showToast.error(err?.message || 'Failed to record extra payment.');
-    } finally {
-      setIsSavingExtra(false);
-    }
   };
 
   const handleDeleteExtraPayment = async (expenseId: string, title: string) => {
@@ -461,6 +418,18 @@ export default function TournamentDetailPage() {
           </div>
         </div>
 
+        {/* Charts: money in vs out, and cost vs fees per match */}
+        <TournamentCharts
+          moneyIn={{
+            playerFees: totalFeesCollected,
+            sponsors: sponsorFunds,
+            tournamentPrize: tournamentPrizeWon,
+            matchPrizes: matchMomPrizeWon,
+          }}
+          moneyOut={{ advance: advancePayment, matchCosts: totalMatchExpenses, expenses: totalExtraPayments }}
+          matches={matches}
+        />
+
         {/* Tab Navigation: Matches vs Sponsors */}
         <div
           className="detail-tabs-row"
@@ -658,65 +627,13 @@ export default function TournamentDetailPage() {
           }}
         />
 
-        {/* Modal: Add Extra Tournament Payment */}
-        <Modal
+        {/* Add Extra Tournament Payment */}
+        <ExtraPaymentModal
           isOpen={isExtraPaymentOpen}
           onClose={() => setIsExtraPaymentOpen(false)}
-          title={`Add Extra Payment — ${tournament.name}`}
-          subtitle="Record additional tournament payment (organizer installment, ball/umpire fee, etc.)"
-          footer={
-            <>
-              <Button
-                variant="secondary"
-                onClick={() => setIsExtraPaymentOpen(false)}
-                disabled={isSavingExtra}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                onClick={handleAddExtraPayment}
-                loading={isSavingExtra}
-              >
-                Save Extra Payment
-              </Button>
-            </>
-          }
-        >
-          <form onSubmit={handleAddExtraPayment} className="form-stack">
-            <Input
-              label="Payment Title / Purpose *"
-              placeholder="e.g. Organizer Extra Installment / Knock-out Fee"
-              value={extraTitle}
-              onChange={(e) => setExtraTitle(e.target.value)}
-              required
-            />
-            <div className="grid-2">
-              <Input
-                label="Amount (Rs.) *"
-                type="number"
-                placeholder="5000"
-                value={extraAmount}
-                onWheel={(e) => e.currentTarget.blur()}
-                onChange={(e) => setExtraAmount(e.target.value === '' ? '' : Number(e.target.value))}
-                required
-              />
-              <Input
-                label="Payment Date"
-                type="date"
-                value={extraDate}
-                onChange={(e) => setExtraDate(e.target.value)}
-              />
-            </div>
-            <Textarea
-              label="Notes / Reference"
-              rows={2}
-              placeholder="Optional payment note or receipt reference..."
-              value={extraNotes}
-              onChange={(e) => setExtraNotes(e.target.value)}
-            />
-          </form>
-        </Modal>
+          onSuccess={invalidateData}
+          tournament={tournament}
+        />
 
         {/* Unified 2-Column Squad Fees Ledger Modal */}
         <SquadFeesModal

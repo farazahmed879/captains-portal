@@ -114,7 +114,7 @@ export const getTournamentById = asyncHandler(async (req: AuthRequest, res: Resp
   const matches = await Match.find({ tournamentId: tournament._id })
     .populate('teamId', 'name shortName primaryColor')
     .populate('momPlayerId', 'name')
-    .sort({ matchDate: 1 });
+    .sort({ matchDate: -1, createdAt: -1 }); // newest first, like every other list
   const expenses = await Expense.find({ tournamentId: tournament._id }).sort({ expenseDate: -1 });
 
   // Sponsors linked to this tournament: either dedicated to it, or with ledger entries tagged to it

@@ -8,13 +8,13 @@ import {
 } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { ASSETS, NAV_ITEMS, isNavActive } from "../constants";
+import { useDockPrefs, type DockPosition } from "../lib/dockPrefs";
 
-export type DockPosition = "bottom" | "left" | "right";
+export type { DockPosition };
 
 const BASE_SIZE = 46;
 const MAX_SCALE = 1.62;
 const RANGE = 135;
-const STORAGE_KEY = "cp-dock-prefs";
 const TOTAL_ITEMS = 9;
 
 // Every dock tile shares one quiet fill; colour is not used to tell sections apart.
@@ -23,8 +23,7 @@ const DOCK_TILE = "rgba(255, 255, 255, 0.06)";
 export const Dock: React.FC = () => {
   const pathname = usePathname();
   const { user, logout, isAuthenticated } = useAuth();
-  const [position, setPosition] = useState<DockPosition>("bottom");
-  const [autoHide, setAutoHide] = useState(false);
+  const { position, autoHide, update: updateDockPrefs } = useDockPrefs();
   const [revealed, setRevealed] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
   const [bouncing, setBouncing] = useState<string | null>(null);
@@ -42,25 +41,11 @@ export const Dock: React.FC = () => {
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   const effectivePos: DockPosition = isMobile ? "bottom" : position;
+  // No dock on the auth screens, nor for player accounts (they only have their own ledger).
+  const notShown = pathname === "/login" || pathname === "/register" || user?.role === "player";
   const vertical = effectivePos !== "bottom";
 
-  // Load preferences from localStorage
   useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-      if (
-        saved.position &&
-        ["bottom", "left", "right"].includes(saved.position)
-      ) {
-        setPosition(saved.position);
-      }
-      if (typeof saved.autoHide === "boolean") {
-        setAutoHide(saved.autoHide);
-        setRevealed(!saved.autoHide);
-      }
-    } catch {
-      /* ignore */
-    }
     const onResize = () => {
       setIsMobile(window.innerWidth < 640);
       itemCentersRef.current = [];
@@ -76,15 +61,19 @@ export const Dock: React.FC = () => {
 
   // Update layout data-attributes on <html> for zero-layout-shift responsive padding
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ position, autoHide }));
-    if (pathname === "/login" || pathname === "/register") {
+    if (notShown) {
       document.documentElement.dataset.dock = "none";
       document.documentElement.dataset.dockAutohide = "true";
     } else {
       document.documentElement.dataset.dock = effectivePos;
       document.documentElement.dataset.dockAutohide = String(autoHide);
     }
-  }, [position, autoHide, effectivePos, pathname]);
+  }, [position, autoHide, effectivePos, notShown]);
+
+  // Auto-hide on: start hidden; off: always shown (also when changed from the Settings page)
+  useEffect(() => {
+    setRevealed(!autoHide);
+  }, [autoHide]);
 
   // Close popup menu on outside click
   useEffect(() => {
@@ -218,7 +207,7 @@ export const Dock: React.FC = () => {
     if (newPos === position) return;
     setIsSwitching(true);
     setTimeout(() => {
-      setPosition(newPos);
+      updateDockPrefs({ position: newPos });
       currentScalesRef.current.fill(1);
       targetScalesRef.current.fill(1);
       for (let i = 0; i < TOTAL_ITEMS; i++) {
@@ -241,7 +230,7 @@ export const Dock: React.FC = () => {
     setTimeout(() => setBouncing((b) => (b === key ? null : b)), 650);
   };
 
-  if (pathname === "/login" || pathname === "/register") {
+  if (notShown) {
     return null;
   }
 
@@ -395,9 +384,17 @@ export const Dock: React.FC = () => {
                         type="checkbox"
                         className="dock-switch"
                         checked={autoHide}
-                        onChange={(e) => setAutoHide(e.target.checked)}
+                        onChange={(e) => updateDockPrefs({ autoHide: e.target.checked })}
                       />
                     </label>
+
+                    <Link
+                      href="/settings"
+                      className="dock-settings-link"
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      All settings →
+                    </Link>
 
                     {isAuthenticated && (
                       <div className="dock-user-box">

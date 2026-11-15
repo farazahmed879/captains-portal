@@ -1,7 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { useRouter } from 'next/navigation';
-import { Badge, Button, SubCard, KpiCell, CustomSelect } from "../ui";
+import { Badge, SubCard, KpiCell, CustomSelect } from "../ui";
 import {
   UsersIcon,
   ChevronRightIcon,
@@ -56,27 +56,26 @@ export const PlayerWidgetCard: React.FC<PlayerWidgetCardProps> = ({
     </div>
   );
 
-  const footerContent = selectedPlayer ? (
+  // Compact footer: the list page on the left, the selected item's page on the right.
+  const footerContent = (
     <>
-      <span>Open full ledger for {selectedPlayer.name}</span>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <Link href="/players" style={{ color: 'var(--text-secondary)' }}>
-          <span>View All</span>
-        </Link>
-        <span style={{ color: '#cbd5e1' }}>•</span>
-        <Link href={`/players/${selectedPlayer._id}`}>
-          <span>Player Profile</span>
-          <ChevronRightIcon size={12} />
-        </Link>
-      </div>
-    </>
-  ) : (
-    <>
-      <span>Manage all player profiles & ledgers</span>
-      <Link href="/players">
-        <span>View All Players</span>
-        <ChevronRightIcon size={12} />
-      </Link>
+      <Link href="/players">All players</Link>
+      {selectedPlayer && (
+        <span className="widget-footer-actions">
+        <button
+          type="button"
+          className="widget-footer-btn"
+          onClick={() => onOpenReturnModal(selectedPlayer)}
+          title="Return excess fee, winning prize share, or sponsor payout"
+        >
+          Return money
+        </button>
+          <Link href={`/players/${selectedPlayer._id}`}>
+            Player profile
+            <ChevronRightIcon size={12} />
+          </Link>
+        </span>
+      )}
     </>
   );
 
@@ -189,43 +188,6 @@ export const PlayerWidgetCard: React.FC<PlayerWidgetCardProps> = ({
             />
           </div>
 
-          {/* Secondary Info, Quick Return Action & Switch Back */}
-          <SubCard
-            padding="sm"
-            borderRadius="8px"
-            className={styles.secondaryInfoBar}
-          >
-            <div className={styles.secondaryInfoLeft}>
-              <span>
-                Batting:{" "}
-                <strong>
-                  {selectedPlayer.battingStyle?.replace(/_/g, " ") ||
-                    "Right Hand"}
-                </strong>
-              </span>
-            </div>
-
-            <div className={styles.secondaryInfoActions}>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => onOpenReturnModal(selectedPlayer)}
-                className={styles.returnMoneyBtn}
-                title="Return excess fee, winning prize share, or sponsor payout"
-              >
-                <span>Return Money</span>
-              </Button>
-
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => onSelectPlayer("all")}
-                className={styles.switchAllBtn}
-              >
-                ← Switch to All
-              </Button>
-            </div>
-          </SubCard>
         </div>
       ) : (
         /* OPTION B: ALL PLAYERS OVERVIEW */
@@ -253,52 +215,6 @@ export const PlayerWidgetCard: React.FC<PlayerWidgetCardProps> = ({
             />
           </div>
 
-          {/* High Density Player Dues List */}
-          <div className={styles.debtorsList}>
-            {stats?.topDebtors?.length === 0 ? (
-              <div className={styles.clearedMessage}>
-                All players are 100% cleared! No outstanding match fees.
-              </div>
-            ) : (
-              stats?.topDebtors?.slice(0, 4).map((pl: any) => (
-                <SubCard
-                  key={pl.id}
-                  padding="md"
-                  borderRadius="8px"
-                  onClick={() => router.push(`/players/${pl.id}`)}
-                  title={`Open ${pl.name}`}
-                  className={styles.debtorCard}
-                >
-                  <div className={styles.debtorLeft}>
-                    <div className={styles.debtorAvatar}>
-                      {pl.name.substring(0, 2).toUpperCase()}
-                    </div>
-                    <div>
-                      <div className={styles.debtorName}>{pl.name}</div>
-                      <div className={styles.debtorPhone}>
-                        {pl.phone || "No phone"}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className={styles.debtorRight}>
-                    <Badge variant="danger" className={styles.debtorBadge}>
-                      Rs. {formatNumber(pl.pending)} Due
-                    </Badge>
-                    <div className={styles.debtorPaidInfo}>
-                      Paid: Rs. {formatNumber(pl.paid)} /{" "}
-                      {formatNumber(pl.assigned)}
-                      {(pl.returned || 0) > 0 && (
-                        <span className={styles.debtorReturnedInfo}>
-                          • Ret: Rs. {formatNumber(pl.returned)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </SubCard>
-              ))
-            )}
-          </div>
         </>
       )}
     </DashboardWidgetWrapper>

@@ -3,12 +3,15 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { NAV_ITEMS, isNavActive } from '../constants';
+import { NAV_ITEMS, isNavActive, isPlayerRole } from '../constants';
+import { useAuth } from '../lib/auth';
 
 /** Bottom navigation shown only on phones (CSS hides it above 640px, where the Dock is used). */
 export const MobileTabBar: React.FC = () => {
   const pathname = usePathname() || '/';
-  if (pathname === '/login' || pathname === '/register') return null;
+  const { user } = useAuth();
+  // Player accounts only have their own ledger, reached from the header.
+  if (pathname === '/login' || pathname === '/register' || isPlayerRole(user?.role)) return null;
 
   return (
     <nav className="mobile-tabbar" aria-label="Main">

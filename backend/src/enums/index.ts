@@ -10,6 +10,8 @@ export enum UserRole {
   CAPTAIN = 'captain',
   TREASURER = 'treasurer',
   VIEWER = 'viewer',
+  /** A squad member who signs in to see only their own ledger. */
+  PLAYER = 'player',
 }
 
 export enum TeamType {

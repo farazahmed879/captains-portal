@@ -9,7 +9,9 @@ export interface IUser extends Document {
   password: string;
   phone?: string;
   playerId?: Types.ObjectId;
-  role: 'super_admin' | 'captain' | 'treasurer' | 'viewer';
+  role: `${UserRole}`;
+  /** Set when someone else chose the password (e.g. a captain enabling a player login). */
+  mustChangePassword?: boolean;
   avatar?: string;
   isActive: boolean;
   dashboardSettings?: {
@@ -40,6 +42,7 @@ const UserSchema = new Schema<IUser>(
       default: UserRole.CAPTAIN,
     },
     avatar: { type: String },
+    mustChangePassword: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
     dashboardSettings: {
       widgets: { type: [String], default: [] },

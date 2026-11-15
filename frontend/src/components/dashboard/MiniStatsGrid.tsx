@@ -31,8 +31,6 @@ export const MiniStatsGrid: React.FC<MiniStatsGridProps> = ({ stats, isLoading =
     <div className={`mini-stats-grid ${className}`.trim()}>
       {/* Box 1: Total Invested (opens the itemised list of payments) */}
       <Link href="/invested" className="mini-stat-card mini-stat-link" title="See every payment">
-        <div className={`mini-stat-icon-wrap ${styles.blueIcon}`}>
-        </div>
         <div className="mini-stat-info">
           <span className="mini-stat-label">Total Invested</span>
           <span className="mini-stat-val">Rs. {formatNumber(finances?.totalInvested)}</span>
@@ -42,8 +40,6 @@ export const MiniStatsGrid: React.FC<MiniStatsGridProps> = ({ stats, isLoading =
 
       {/* Box 2: Total Returns (opens the itemised list of income) */}
       <Link href="/returns" className="mini-stat-card mini-stat-link" title="See every return">
-        <div className={`mini-stat-icon-wrap ${styles.greenIcon}`}>
-        </div>
         <div className="mini-stat-info">
           <span className="mini-stat-label">Total Returns</span>
           <span className={`mini-stat-val ${styles.greenValue}`}>
@@ -55,17 +51,11 @@ export const MiniStatsGrid: React.FC<MiniStatsGridProps> = ({ stats, isLoading =
 
       {/* Box 3: Net Profit / Loss (opens the profit & loss ledger) */}
       <Link href="/profit-loss" className="mini-stat-card mini-stat-link" title="See profit & loss">
-        <div
-          className={`mini-stat-icon-wrap ${
-            isProfitable ? styles.amberIcon : styles.roseIcon
-          }`}
-        >
-        </div>
         <div className="mini-stat-info">
           <span className="mini-stat-label">Net Profit / Loss</span>
           <span
             className={`mini-stat-val ${
-              isProfitable ? styles.amberValue : styles.roseValue
+              isProfitable ? styles.profitValue : styles.roseValue
             }`}
           >
             Rs. {formatNumber(netPnl)}
@@ -78,11 +68,9 @@ export const MiniStatsGrid: React.FC<MiniStatsGridProps> = ({ stats, isLoading =
 
       {/* Box 4: Player Fee Collection */}
       <div className="mini-stat-card">
-        <div className={`mini-stat-icon-wrap ${styles.purpleIcon}`}>
-        </div>
         <div className="mini-stat-info">
           <span className="mini-stat-label">Player Fee Collection</span>
-          <span className={`mini-stat-val ${styles.purpleValue}`}>
+          <span className={`mini-stat-val ${styles.neutralValue}`}>
             {finances?.collectionRate || 0}%
           </span>
           <span className="mini-stat-sub">

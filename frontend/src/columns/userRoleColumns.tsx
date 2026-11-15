@@ -4,7 +4,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Column } from '../components/ui/DataTable';
-import { Button, Avatar } from '../components/ui';
+import { Button, Avatar, Badge } from '../components/ui';
 import { RoleSelectDropdown } from '../components/RoleSelectDropdown';
 import { ManagedUser } from '../components/user-management/types';
 
@@ -132,13 +132,20 @@ export const getUserRoleColumns = ({
 
       return (
         <div className="admin-role-action-cell" style={{ justifyContent: 'flex-end' }}>
-          <RoleSelectDropdown
-            currentRole={u.role}
-            onChange={(newRole) => onUpdateRole(u._id, newRole)}
-            disabled={isRolePending || isSuperAdmin}
-            align="right"
-            openUpward={openUpward}
-          />
+          {u.role === 'player' ? (
+            // Player sign-ins are switched on/off from the player's profile, not given a staff role here.
+            <Badge variant="secondary" title="Managed from the player's profile">
+              Player
+            </Badge>
+          ) : (
+            <RoleSelectDropdown
+              currentRole={u.role}
+              onChange={(newRole) => onUpdateRole(u._id, newRole)}
+              disabled={isRolePending || isSuperAdmin}
+              align="right"
+              openUpward={openUpward}
+            />
+          )}
 
           {!isCurrentLoggedUser && !isSuperAdmin && (
             <Button

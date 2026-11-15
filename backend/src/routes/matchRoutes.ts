@@ -6,7 +6,8 @@ import {
   updateMatch,
   deleteMatch,
 } from '../controllers/matchController';
-import { authenticate, requireWriteAccess } from '../middlewares/auth';
+import { authenticate, requireWriteAccess, requireStaff } from '../middlewares/auth';
+import { notifyMatchSquad } from '../controllers/notificationController';
 
 const router = Router();
 router.use(authenticate);
@@ -17,5 +18,8 @@ router.get('/:id', getMatchById);
 router.post('/', createMatch);
 router.put('/:id', updateMatch);
 router.delete('/:id', deleteMatch);
+
+// Fee reminder / message to this match's squad (in-app + phone push)
+router.post('/:id/notify', requireStaff, notifyMatchSquad);
 
 export default router;

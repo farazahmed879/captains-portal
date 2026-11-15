@@ -1,14 +1,14 @@
 import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Badge, Button, SubCard, KpiCell, CustomSelect } from '../ui';
+import { Badge, SubCard, KpiCell, CustomSelect } from '../ui';
 import {
   ShieldIcon,
   ChevronRightIcon,
 } from '../icons';
 import { DashboardWidgetWrapper } from './DashboardWidgetWrapper';
 import styles from './TeamWidgetCard.module.css';
-import { EMPTY_VALUE } from '../../constants';
+import { DASHBOARD_LIST_LIMIT, EMPTY_VALUE } from '../../constants';
 
 export interface TeamWidgetCardProps {
   teamsList: any[];
@@ -28,6 +28,10 @@ export const TeamWidgetCard: React.FC<TeamWidgetCardProps> = ({
   onRemove,
 }) => {
   const router = useRouter();
+  // Busiest teams first; the full list is one click away under "View All Teams".
+  const topTeams = [...teamsList]
+    .sort((x, y) => (y.matchCount || 0) - (x.matchCount || 0))
+    .slice(0, DASHBOARD_LIST_LIMIT);
   const teamOptions = [
     { value: 'all', label: 'All Teams' },
     ...teamsList.map((tm) => ({
@@ -48,27 +52,18 @@ export const TeamWidgetCard: React.FC<TeamWidgetCardProps> = ({
     </div>
   );
 
-  const footerContent = selectedTeam ? (
+  // Compact footer: the list page on the left, the selected item's page on the right.
+  const footerContent = (
     <>
-      <span>Open squad list for {selectedTeam.name}</span>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <Link href="/teams" style={{ color: 'var(--text-secondary)' }}>
-          <span>View All</span>
-        </Link>
-        <span style={{ color: '#cbd5e1' }}>•</span>
-        <Link href={`/teams/${selectedTeam._id}`}>
-          <span>Team Details</span>
-          <ChevronRightIcon size={12} />
-        </Link>
-      </div>
-    </>
-  ) : (
-    <>
-      <span>Manage club teams, tape ball & hard ball squads</span>
-      <Link href="/teams">
-        <span>View All Teams</span>
-        <ChevronRightIcon size={12} />
-      </Link>
+      <Link href="/teams">All teams</Link>
+      {selectedTeam && (
+        <span className="widget-footer-actions">
+          <Link href={`/teams/${selectedTeam._id}`}>
+            Open team
+            <ChevronRightIcon size={12} />
+          </Link>
+        </span>
+      )}
     </>
   );
 
@@ -133,27 +128,6 @@ export const TeamWidgetCard: React.FC<TeamWidgetCardProps> = ({
             />
           </div>
 
-          {/* Secondary Info & Switch Back */}
-          <SubCard
-            padding="sm"
-            borderRadius="8px"
-            className={styles.secondaryInfoBar}
-          >
-            <span>
-              Jersey Color:{' '}
-              <strong>
-                {selectedTeam.primaryColor || '#475569'}
-              </strong>
-            </span>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => onSelectTeam('all')}
-              className={styles.switchAllBtn}
-            >
-              ← Switch to All Teams
-            </Button>
-          </SubCard>
         </div>
       ) : (
         /* OPTION B: ALL TEAMS OVERVIEW */
@@ -183,7 +157,7 @@ export const TeamWidgetCard: React.FC<TeamWidgetCardProps> = ({
                 No teams found. Click Manage to add club teams.
               </div>
             ) : (
-              teamsList.map((tm) => (
+              topTeams.map((tm) => (
                 <SubCard
                   key={tm._id}
                   padding="md"

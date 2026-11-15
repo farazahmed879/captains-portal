@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CloseIcon } from '../icons';
 
 export interface ModalProps {
@@ -18,9 +19,10 @@ const CLOSE_MS = 220;
 const SWIPE_CLOSE_PX = 110;
 
 /**
- * Dialog. Centred on larger screens; on phones (≤ 640px, see globals.css) it is a bottom
- * drawer that slides up, can be swiped down by its handle/header, and keeps its buttons
- * pinned at the bottom.
+ * Drawer. On larger screens it slides in from the right, full height, with its title at the top
+ * and its buttons pinned at the bottom; on phones (≤ 640px, see globals.css) it is a bottom
+ * sheet that slides up and can be swiped down by its handle/header.
+ * (Yes/No confirmations use ConfirmModal, which stays a small centred dialog.)
  */
 export const Modal: React.FC<ModalProps> = ({
   isOpen,
@@ -98,9 +100,11 @@ export const Modal: React.FC<ModalProps> = ({
 
   if (!rendered) return null;
 
-  return (
+  // Portal to <body> so a dialog opened from a sticky or transformed parent (e.g. the header)
+  // isn't trapped in that parent's stacking context, below the phone tab bar.
+  return createPortal(
     <div
-      className={`modal-overlay ${closing ? 'is-closing' : ''}`.trim()}
+      className={`modal-overlay modal-drawer ${closing ? 'is-closing' : ''}`.trim()}
       onClick={closeOnOverlayClick ? onClose : undefined}
     >
       <div
@@ -146,6 +150,7 @@ export const Modal: React.FC<ModalProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

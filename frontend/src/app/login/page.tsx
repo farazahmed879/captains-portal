@@ -43,7 +43,7 @@ export default function LoginPage() {
     const result = await login(values.phone.trim(), values.password || '');
 
     if (result.success) {
-      window.location.href = '/';
+      window.location.href = result.home || '/';
     } else {
       setServerError(result.message || 'Invalid credentials. Please verify your phone number.');
     }
@@ -56,7 +56,7 @@ export default function LoginPage() {
 
     const result = await login(demoPhone, demoPass);
     if (result.success) {
-      window.location.href = '/';
+      window.location.href = result.home || '/';
     } else {
       setServerError(result.message || 'Quick login failed');
     }

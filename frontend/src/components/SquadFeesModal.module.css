@@ -634,20 +634,6 @@
   color: #475569;
 }
 
-.progressBarTrack {
-  width: 100%;
-  height: 8px;
-  background: #e2e8f0;
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.progressBarFill {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 0.3s ease;
-}
-
 /* Squad Count Breakdown */
 .squadBreakdownList {
   display: flex;
@@ -761,7 +747,6 @@
   }
 }
 
-
 /* ---------- Extracted from former inline styles ---------- */
 .modalFooter {
   display: flex;
@@ -813,36 +798,6 @@
   color: #475569;
 }
 
-/* Native <progress> styled as recovery bar (no inline width needed) */
-.progressBarNative {
-  display: block;
-  width: 100%;
-  height: 8px;
-  border: none;
-  border-radius: 999px;
-  overflow: hidden;
-  background: #e2e8f0;
-  appearance: none;
-  -webkit-appearance: none;
-}
-
-.progressBarNative::-webkit-progress-bar {
-  background: #e2e8f0;
-  border-radius: 999px;
-}
-
-.progressBarNative::-webkit-progress-value {
-  border-radius: 999px;
-  transition: width 0.3s ease;
-}
-
-.progressGreen::-webkit-progress-value { background: #15803d; }
-.progressGreen::-moz-progress-bar { background: #15803d; }
-.progressBlue::-webkit-progress-value { background: #475569; }
-.progressBlue::-moz-progress-bar { background: #475569; }
-.progressOrange::-webkit-progress-value { background: #475569; }
-.progressOrange::-moz-progress-bar { background: #475569; }
-
 .momToggleText {
   font-size: 11px;
   color: #334155;
@@ -884,20 +839,6 @@
   flex-direction: column;
   gap: 8px;
   font-size: 12px;
-}
-
-.expenseRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  color: #475569;
-  padding-bottom: 6px;
-  border-bottom: 1px dashed #f1f5f9;
-}
-
-.expenseRow strong {
-  color: #0f172a;
-  font-weight: 700;
 }
 
 .expenseTotalRow {
@@ -1039,3 +980,11 @@
   .feeInput { height: 30px; font-size: 13px; }
   .pillBtn { font-size: 11px; padding: 4px 0; }
 }
+
+/* Squad editor inside the phone drawer: the drawer scrolls, so the list doesn't need its own scroll box */
+.drawerEditor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.drawerEditor .tableBody { max-height: none; overflow: visible; }

@@ -16,3 +16,4 @@ export * from './expenseColumns';
 export * from './sponsorColumns';
 export * from './moneyLedgerColumns';
 export * from './userRoleColumns';
+export * from './backupColumns';

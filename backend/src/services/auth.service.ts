@@ -5,6 +5,13 @@ import { ApiError } from '../utils/apiError';
 import { AUTH_CONSTANTS, MESSAGES, SYSTEM_DEFAULTS } from '../constants';
 import { UserRole } from '../enums';
 import { getJwtSecret } from '../config/jwt';
+import { User as UserModel } from '../models/User';
+
+/** `mustChangePassword` lives only in the Mongoose model (not the Prisma schema), so read it there. */
+const mustChangePassword = async (userId: string) => {
+  const doc = await UserModel.findById(userId).select('mustChangePassword').lean();
+  return Boolean((doc as any)?.mustChangePassword);
+};
 
 export class AuthService {
   private generateToken(user: { id: string; tenantId: string; email: string; role: string; name: string }): string {
@@ -31,36 +38,9 @@ export class AuthService {
     }
 
     const trimmed = rawIdentifier.trim();
-    let user = await userRepository.findByIdentifier(trimmed);
-
-    // If not found in User collection, check in Player collection for auto-provisioning
-    if (!user) {
-      // Look for player with matching phone or email
-      const player = await playerRepository.findByMatchingCriteria('', {
-        phone: trimmed,
-        email: trimmed,
-      });
-
-      if (player) {
-        const cleanDigits = trimmed.replace(/[\s\-()+]/g, '');
-        const playerEmail = player.email || `player_${cleanDigits}@captainsportal.local`;
-        user = await userRepository.findByEmail(player.tenantId, playerEmail);
-
-        if (!user) {
-          const hashedPassword = await bcrypt.hash(password, AUTH_CONSTANTS.SALT_ROUNDS);
-          user = await userRepository.create({
-            tenantId: player.tenantId,
-            name: player.name,
-            email: playerEmail,
-            phone: player.phone || trimmed,
-            password: hashedPassword,
-            playerId: player.id,
-            role: UserRole.VIEWER,
-            isActive: true,
-          });
-        }
-      }
-    }
+    // Accounts are never created at sign-in. Players get a login only when a captain enables it
+    // (see playerLogin.service), so knowing someone's phone number is not enough to get in.
+    const user = await userRepository.findByIdentifier(trimmed);
 
     if (!user) {
       throw ApiError.unauthorized(MESSAGES.LOGIN_INVALID_CREDENTIALS);
@@ -78,11 +58,11 @@ export class AuthService {
 
     const token = this.generateToken(user);
 
-    // Enrich with linked Player profile
+    // Enrich with linked Player profile (player accounts are always linked explicitly)
     let playerProfile = null;
     if (user.playerId) {
       playerProfile = await playerRepository.findById(user.playerId);
-    } else {
+    } else if (user.role !== UserRole.PLAYER) {
       playerProfile = await playerRepository.findByMatchingCriteria(user.tenantId, {
         phone: user.phone || undefined,
         name: user.name,
@@ -103,6 +83,7 @@ export class AuthService {
         tenantId: user.tenantId,
         playerId: user.playerId || playerProfile?.id,
         dashboardSettings: user.dashboardSettings,
+        mustChangePassword: await mustChangePassword(user.id),
         player: playerProfile
           ? {
               id: playerProfile.id,
@@ -126,7 +107,7 @@ export class AuthService {
     let playerProfile = null;
     if (user.playerId) {
       playerProfile = await playerRepository.findById(user.playerId);
-    } else {
+    } else if (user.role !== UserRole.PLAYER) {
       playerProfile = await playerRepository.findByMatchingCriteria(user.tenantId, {
         phone: user.phone || undefined,
         name: user.name,
@@ -145,6 +126,7 @@ export class AuthService {
       tenantId: user.tenantId,
       playerId: user.playerId || playerProfile?.id,
       dashboardSettings: user.dashboardSettings,
+      mustChangePassword: await mustChangePassword(user.id),
       player: playerProfile
         ? {
             id: playerProfile.id,
@@ -230,10 +212,15 @@ export class AuthService {
     if (!user) throw ApiError.notFound(MESSAGES.USER_NOT_FOUND);
 
     const name = (data.name ?? user.name).trim();
-    const email = (data.email ?? user.email).trim().toLowerCase();
+    let email = (data.email ?? user.email).trim().toLowerCase();
+    // Player accounts sign in by phone and start with a placeholder email; leaving it blank keeps that.
+    if (!email && user.role === UserRole.PLAYER) email = user.email.toLowerCase();
     const phone = (data.phone ?? user.phone ?? '').trim();
 
     if (!name) throw ApiError.badRequest('Name is required.');
+    if (user.role === UserRole.PLAYER && phone !== (user.phone || '')) {
+      throw ApiError.badRequest('Your sign-in phone is managed by your captain. Ask them to update it.');
+    }
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       throw ApiError.badRequest('Please enter a valid email address.');
     }
@@ -257,8 +244,8 @@ export class AuthService {
     if (!currentPassword || !newPassword) {
       throw ApiError.badRequest('Current and new password are required.');
     }
-    if (newPassword.length < 6) {
-      throw ApiError.badRequest('New password must be at least 6 characters.');
+    if (newPassword.length < AUTH_CONSTANTS.PASSWORD_MIN_LENGTH) {
+      throw ApiError.badRequest(`New password must be at least ${AUTH_CONSTANTS.PASSWORD_MIN_LENGTH} characters.`);
     }
     const user = await userRepository.findById(userId);
     if (!user) throw ApiError.notFound(MESSAGES.USER_NOT_FOUND);
@@ -269,6 +256,7 @@ export class AuthService {
 
     const password = await bcrypt.hash(newPassword, AUTH_CONSTANTS.SALT_ROUNDS);
     await userRepository.update(userId, { password });
+    await UserModel.updateOne({ _id: userId }, { $set: { mustChangePassword: false } });
     return { message: 'Password updated.' };
   }
 

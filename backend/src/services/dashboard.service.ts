@@ -11,6 +11,7 @@ import {
 } from '../repositories';
 import { Tournament as TournamentModel } from '../models/Tournament';
 import { UserRole, MatchResult, TournamentStatus } from '../enums';
+import { DASHBOARD_CHARTS, DASHBOARD_LIMITS } from '../constants';
 
 type Viewer = { id: string; role: string };
 
@@ -29,6 +30,12 @@ export interface MoneyLedgerItem {
 
 const prettyCategory = (c?: string | null) =>
   (c || 'other').replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
+
+export interface DashboardCharts {
+  monthly: { month: string; in: number; out: number }[];
+  spend: { category: string; amount: number }[];
+  tournaments: { id: string; name: string; in: number; out: number; net: number }[];
+}
 
 export interface MoneyLedger {
   kind: 'invested' | 'returns' | 'pnl';
@@ -245,23 +252,55 @@ export class DashboardService {
     const netProfitLoss = totalReturns - totalInvested;
 
     // 5. Recent Matches & Top Debtors
-    const recentMatches = matches.slice(0, 5).map((m) => ({ ...m, _id: m.id }));
+    // Last five matches actually played (newest first): skip future fixtures and cancelled games.
+    // Each carries its tournament name and money summary so the dashboard list needs no extra calls.
+    const now = Date.now();
+    const tournamentNames = new Map(tournaments.map((t) => [t.id, t.name]));
+    const recentMatches = matches
+      .filter(
+        (m) =>
+          m.result !== MatchResult.CANCELLED &&
+          m.result !== MatchResult.UPCOMING &&
+          new Date(m.matchDate).getTime() <= now
+      )
+      .slice(0, DASHBOARD_LIMITS.RECENT_MATCHES)
+      .map((m) => {
+        const matchPayments = payments.filter((p) => p.matchId === m.id);
+        const collected = matchPayments.reduce((acc, p) => acc + (p.feePaid || 0), 0);
+        const pendingDue = matchPayments.reduce(
+          (acc, p) => acc + Math.max(0, (p.feeAssigned || 0) - (p.feePaid || 0)),
+          0
+        );
+        const prizes = (m.winningPrizeMoney || 0) + (m.momPrizeMoney || 0);
+        return {
+          ...m,
+          _id: m.id,
+          tournamentName: m.tournamentId ? tournamentNames.get(m.tournamentId) || null : null,
+          squadSize: matchPayments.length,
+          collected,
+          pendingDue,
+          net: collected + prizes - (m.totalMatchExpense || 0),
+        };
+      });
 
-    // Group pending dues by player
-    const playerDuesMap = new Map<string, number>();
+    // Every player who still owes match fees, biggest due first. Dues are per match record, so
+    // these add up exactly to `totalPendingDues`.
+    const duesByPlayer = new Map<string, { pendingDue: number; unpaidMatches: number }>();
     payments.forEach((p) => {
       const due = (p.feeAssigned || 0) - (p.feePaid || 0);
-      if (due > 0) {
-        playerDuesMap.set(p.playerId, (playerDuesMap.get(p.playerId) || 0) + due);
-      }
+      if (due <= 0) return;
+      const entry = duesByPlayer.get(p.playerId) || { pendingDue: 0, unpaidMatches: 0 };
+      entry.pendingDue += due;
+      entry.unpaidMatches += 1;
+      duesByPlayer.set(p.playerId, entry);
     });
-
-    const topDebtors = await Promise.all(
-      Array.from(playerDuesMap.entries())
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 5)
-        .map(async ([playerId, pendingDue]) => {
-          const player = await playerRepository.findById(playerId);
+    const playersById = new Map(allActivePlayers.map((pl) => [pl.id, pl]));
+    const playersWithDues = await Promise.all(
+      Array.from(duesByPlayer.entries())
+        .sort((a, b) => b[1].pendingDue - a[1].pendingDue)
+        .map(async ([playerId, { pendingDue, unpaidMatches }]) => {
+          // Inactive players still owe money but aren't in the active list; look those up.
+          const player = playersById.get(playerId) || (await playerRepository.findById(playerId));
           return {
             _id: playerId,
             id: playerId,
@@ -269,6 +308,7 @@ export class DashboardService {
             phone: player?.phone,
             jerseyNumber: player?.jerseyNumber,
             pendingDue,
+            unpaidMatches,
           };
         })
     );
@@ -305,7 +345,7 @@ export class DashboardService {
         totalMatchExpenses,
       },
       recentMatches,
-      topDebtors,
+      playersWithDues,
     };
   }
 
@@ -333,6 +373,74 @@ export class DashboardService {
     const raw = await this.buildLedgerItems(tenantId, user, kind);
     const total = raw.reduce((acc, i) => acc + i.amount, 0);
     return { kind, total, items: groupByTournament(raw, kind) };
+  }
+
+  /**
+   * Data for the dashboard charts. Built from the same money lines as the Invested / Returns
+   * cards, so the charts always agree with them.
+   *  - monthly: money in vs out for the last few months (lines without a date are left out)
+   *  - spend: where money went, by category (biggest first, the tail folded into "Other")
+   *  - tournaments: profit / loss of the most recent tournaments
+   */
+  async getCharts(tenantId: string, user: Viewer): Promise<DashboardCharts> {
+    const [paid, received] = await Promise.all([
+      this.buildLedgerItems(tenantId, user, 'invested'),
+      this.buildLedgerItems(tenantId, user, 'returns'),
+    ]);
+
+    // Monthly cash flow: the window ends at the latest month with activity (never in the future).
+    const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const dated = [...paid, ...received].filter((i) => i.date && !Number.isNaN(new Date(i.date).getTime()));
+    const now = new Date();
+    const latest = dated.reduce((max, i) => {
+      const t = new Date(i.date as any).getTime();
+      return t > max && t <= now.getTime() ? t : max;
+    }, 0);
+    const end = latest ? new Date(latest) : now;
+    const months: string[] = [];
+    for (let k = DASHBOARD_CHARTS.MONTHS - 1; k >= 0; k--) {
+      months.push(monthKey(new Date(end.getFullYear(), end.getMonth() - k, 1)));
+    }
+    const monthly = months.map((month) => ({ month, in: 0, out: 0 }));
+    const byMonth = new Map(monthly.map((m) => [m.month, m]));
+    for (const i of received) {
+      const row = i.date ? byMonth.get(monthKey(new Date(i.date))) : undefined;
+      if (row) row.in += i.amount;
+    }
+    for (const i of paid) {
+      const row = i.date ? byMonth.get(monthKey(new Date(i.date))) : undefined;
+      if (row) row.out += i.amount;
+    }
+
+    // Spend by category
+    const spendMap = new Map<string, number>();
+    for (const i of paid) spendMap.set(i.category, (spendMap.get(i.category) || 0) + i.amount);
+    const spendSorted = Array.from(spendMap.entries())
+      .map(([category, amount]) => ({ category, amount }))
+      .filter((r) => r.amount > 0)
+      .sort((a, b) => b.amount - a.amount);
+    const spend = spendSorted.slice(0, DASHBOARD_CHARTS.SPEND_CATEGORIES);
+    const otherSpend = spendSorted.slice(DASHBOARD_CHARTS.SPEND_CATEGORIES).reduce((acc, r) => acc + r.amount, 0);
+    if (otherSpend > 0) spend.push({ category: 'Other', amount: otherSpend });
+
+    // Tournament profit / loss, most recent activity first
+    const tours = new Map<string, { id: string; name: string; in: number; out: number; lastDate: number }>();
+    const addTour = (i: MoneyLedgerItem, dir: 'in' | 'out') => {
+      if (!i.tournament) return;
+      const t = tours.get(i.tournament.id) || { ...i.tournament, in: 0, out: 0, lastDate: 0 };
+      t[dir] += i.amount;
+      const d = i.date ? new Date(i.date).getTime() : 0;
+      if (d > t.lastDate) t.lastDate = d;
+      tours.set(i.tournament.id, t);
+    };
+    received.forEach((i) => addTour(i, 'in'));
+    paid.forEach((i) => addTour(i, 'out'));
+    const tournaments = Array.from(tours.values())
+      .sort((a, b) => b.lastDate - a.lastDate)
+      .slice(0, DASHBOARD_CHARTS.TOURNAMENTS)
+      .map((t) => ({ id: t.id, name: t.name, in: t.in, out: t.out, net: t.in - t.out }));
+
+    return { monthly, spend, tournaments };
   }
 
   /** Detailed (ungrouped) money lines: one per match, expense, sponsor, prize, fee batch or refund. */

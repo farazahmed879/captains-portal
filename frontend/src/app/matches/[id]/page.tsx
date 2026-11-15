@@ -22,6 +22,7 @@ import {
 import { getMatchResultVariant } from '../../../constants/badgeVariants';
 import { EMPTY_VALUE } from '../../../constants';
 import { DetailNav } from '../../../components/DetailNav';
+import { NotifySquadModal } from '../../../components/NotifySquadModal';
 
 export default function MatchDetailPage() {
   const params = useParams();
@@ -34,6 +35,7 @@ export default function MatchDetailPage() {
   const [isExpenseOpen, setIsExpenseOpen] = useState<boolean>(false);
   const [isMomOpen, setIsMomOpen] = useState<boolean>(false);
   const [editingPayment, setEditingPayment] = useState<any>(null);
+  const [isNotifyOpen, setIsNotifyOpen] = useState<boolean>(false);
 
   // React Queries
   const matchQuery = useQuery({
@@ -134,6 +136,15 @@ export default function MatchDetailPage() {
 
       <div className="content-body">
         <DetailNav back={{ href: "/matches", label: "Back to All Matches" }}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setIsNotifyOpen(true)}
+            disabled={payments.length === 0}
+            title={payments.length === 0 ? 'Add players to the squad first' : 'Fee reminder or a message to the squad'}
+          >
+            Notify players
+          </Button>
           <Button
             variant="secondary"
             size="sm"
@@ -380,6 +391,14 @@ export default function MatchDetailPage() {
           onEditExpenses={() => setIsExpenseOpen(true)}
         />
       </div>
+
+      {/* Fee reminder / message to the squad */}
+      <NotifySquadModal
+        isOpen={isNotifyOpen}
+        onClose={() => setIsNotifyOpen(false)}
+        match={matchData}
+        payments={payments}
+      />
 
       {/* Match Fee & Ground Expenses Modal */}
       <MatchExpenseModal

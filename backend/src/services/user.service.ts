@@ -9,6 +9,9 @@ import { UserRole } from '../enums';
  * and only a super_admin may grant admin.
  */
 const assertCanGrantRole = (requesterRole: string, newRole: string) => {
+  if (newRole === UserRole.PLAYER) {
+    throw ApiError.badRequest("Player logins are enabled from the player's profile, so they stay linked to that player.");
+  }
   if (newRole === UserRole.SUPER_ADMIN) {
     throw ApiError.forbidden('The Super Admin role cannot be assigned.');
   }
@@ -32,7 +35,7 @@ export class UserService {
         if (u.role === UserRole.SUPER_ADMIN) superAdmins++;
         else if (u.role === UserRole.ADMIN) admins++;
         else if (u.role === UserRole.CAPTAIN) captains++;
-        else if (u.role === UserRole.VIEWER) normalPlayers++;
+        else if (u.role === UserRole.VIEWER || u.role === UserRole.PLAYER) normalPlayers++;
         else if (u.role === UserRole.TREASURER) treasurers++;
 
         let player = null;
@@ -55,7 +58,9 @@ export class UserService {
             ? 'Team Captain'
             : u.role === UserRole.TREASURER
             ? 'Treasurer'
-            : 'Normal Player';
+            : u.role === UserRole.PLAYER
+            ? 'Player'
+            : 'Viewer';
 
         return {
           id: u.id,
@@ -151,6 +156,10 @@ export class UserService {
     if (!data.name || !data.name.trim()) {
       throw ApiError.badRequest('Name is required');
     }
+    // No default password: whoever creates the account must choose one.
+    if (!data.password || data.password.length < AUTH_CONSTANTS.PASSWORD_MIN_LENGTH) {
+      throw ApiError.badRequest(`Password must be at least ${AUTH_CONSTANTS.PASSWORD_MIN_LENGTH} characters.`);
+    }
     const role = data.role || UserRole.CAPTAIN;
     if (!Object.values(UserRole).includes(role as UserRole)) {
       throw ApiError.badRequest('Invalid role');
@@ -182,10 +191,7 @@ export class UserService {
       email: data.email?.trim(),
     });
 
-    const hashedPassword = await bcrypt.hash(
-      data.password || AUTH_CONSTANTS.DEFAULT_PASSWORD,
-      AUTH_CONSTANTS.SALT_ROUNDS
-    );
+    const hashedPassword = await bcrypt.hash(data.password, AUTH_CONSTANTS.SALT_ROUNDS);
 
     const user = await userRepository.create({
       tenantId,

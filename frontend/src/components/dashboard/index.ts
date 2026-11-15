@@ -8,3 +8,6 @@ export * from './TournamentWidgetCard';
 export * from './TeamWidgetCard';
 export * from './SponsorWidgetCard';
 export * from './SuperAdminTabSwitch';
+export * from './RecentMatchesCard';
+export * from './PlayerDuesCard';
+export * from './DashboardCharts';

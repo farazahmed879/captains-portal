@@ -26,6 +26,12 @@ import {
   TeamWidgetCard,
   SponsorWidgetCard,
   SuperAdminTabSwitch,
+  RecentMatchesCard,
+  type RecentMatch,
+  PlayerDuesCard,
+  type PlayerWithDues,
+  DashboardCharts,
+  type DashboardChartsData,
 } from '../components/dashboard';
 
 export default function DashboardPage() {
@@ -173,9 +179,14 @@ export default function DashboardPage() {
         success: boolean;
         summary: any;
         finances: any;
-        recentMatches: any[];
-        topDebtors: any[];
+        recentMatches: RecentMatch[];
+        playersWithDues: PlayerWithDues[];
       }>('/dashboard/stats'),
+  });
+
+  const { data: chartsRes, isLoading: isChartsLoading } = useQuery({
+    queryKey: ['dashboard', 'charts'],
+    queryFn: () => fetchApi<{ success: boolean } & DashboardChartsData>('/dashboard/charts'),
   });
 
   const { data: playersRes } = useQuery({
@@ -287,6 +298,17 @@ export default function DashboardPage() {
             {/* Top 4 Financial Metric Boxes */}
             <MiniStatsGrid stats={stats} isLoading={isStatsLoading} />
 
+            {/* Charts: cash flow, spend by category, tournament profit / loss */}
+            <DashboardCharts data={chartsRes?.success ? chartsRes : null} isLoading={isChartsLoading} />
+
+            {/* Main column (widgets) + side panel (recent matches) */}
+            <div className="dash-layout">
+            <aside className="dash-aside">
+              <RecentMatchesCard matches={stats?.recentMatches || []} isLoading={isStatsLoading && !stats} />
+              <PlayerDuesCard players={stats?.playersWithDues || []} isLoading={isStatsLoading && !stats} />
+            </aside>
+
+            <div className="dash-main">
             {/* Dynamic Widget Selector Toolbar */}
             <WidgetToolbar
               selectedWidgets={selectedWidgets}
@@ -299,7 +321,7 @@ export default function DashboardPage() {
 
             {/* Dashboard Content: Skeleton Loaders or Widgets */}
             {isStatsLoading && !stats ? (
-              <div className="grid-2">
+              <div className="dash-widgets">
                 <DashboardWidgetSkeleton count={Math.max(selectedWidgets.length, 2)} />
               </div>
             ) : selectedWidgets.length === 0 ? (
@@ -309,8 +331,8 @@ export default function DashboardPage() {
                 onAddAllWidgets={addAllWidgets}
               />
             ) : (
-              /* State 2: Dynamic Active Widgets Grid */
-              <div className="grid-2">
+              /* State 2: Active widgets, stacked */
+              <div className="dash-widgets">
                 {/* Widget 1: Player Squad & Dues */}
                 {selectedWidgets.includes('players') && (
                   <PlayerWidgetCard
@@ -364,6 +386,8 @@ export default function DashboardPage() {
                 )}
               </div>
             )}
+            </div>
+            </div>
           </>
         )}
       </div>

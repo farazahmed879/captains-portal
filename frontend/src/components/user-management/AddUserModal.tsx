@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
-import { AlertCircle, Check } from 'lucide-react';
-import { Modal, Input, Alert, Button } from '../ui';
+import React, { useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { Check } from 'lucide-react';
+import { Modal, Input, Button } from '../ui';
 import { ROLE_LIST, UserRoleType } from '../RoleSelectDropdown';
+import { PASSWORD_MIN_LENGTH } from '../../constants';
 
 export interface AddUserModalProps {
   isOpen: boolean;
@@ -16,126 +18,107 @@ export interface AddUserModalProps {
   }) => void;
 }
 
-export const AddUserModal: React.FC<AddUserModalProps> = ({
-  isOpen,
-  onClose,
-  isPending,
-  onSubmit,
-}) => {
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('password123');
-  const [role, setRole] = useState<UserRoleType>('captain');
-  const [formError, setFormError] = useState<string | null>(null);
+interface FormValues {
+  name: string;
+  phone: string;
+  email: string;
+  password: string;
+  role: UserRoleType;
+}
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setFormError(null);
+/** No default password: the admin chooses one and passes it on to the new user. */
+const EMPTY: FormValues = { name: '', phone: '', email: '', password: '', role: 'captain' };
 
-    if (!name.trim()) {
-      setFormError('Please enter user name.');
-      return;
-    }
-    if (!phone.trim() && !email.trim()) {
-      setFormError('Please provide either phone number or email.');
-      return;
-    }
-    if (!password || password.length < 6) {
-      setFormError('Password must be at least 6 characters.');
-      return;
-    }
+export const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, isPending, onSubmit }) => {
+  const {
+    register,
+    handleSubmit,
+    reset,
+    watch,
+    setValue,
+    formState: { errors },
+  } = useForm<FormValues>({ defaultValues: EMPTY });
 
+  useEffect(() => {
+    if (isOpen) reset(EMPTY);
+  }, [isOpen, reset]);
+
+  const role = watch('role');
+
+  const submit = (values: FormValues) =>
     onSubmit({
-      name: name.trim(),
-      phone: phone.trim() || undefined,
-      email: email.trim() || undefined,
-      password,
-      role,
+      name: values.name.trim(),
+      phone: values.phone.trim() || undefined,
+      email: values.email.trim() || undefined,
+      password: values.password,
+      role: values.role,
     });
-  };
-
-  const handleClose = () => {
-    setName('');
-    setPhone('');
-    setEmail('');
-    setPassword('password123');
-    setRole('captain');
-    setFormError(null);
-    onClose();
-  };
 
   return (
     <Modal
       isOpen={isOpen}
-      onClose={handleClose}
+      onClose={onClose}
       title="Add New User Account"
-      subtitle="Invite a new Team Captain, Normal Player, or Administrator"
+      subtitle="Add a captain, treasurer, viewer or admin. Players get sign-in from their own profile."
       maxWidth="500px"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={isPending}>
+            Cancel
+          </Button>
+          <Button variant="primary" onClick={handleSubmit(submit)} loading={isPending}>
+            {isPending ? 'Creating User...' : 'Create Account'}
+          </Button>
+        </>
+      }
     >
-      <form onSubmit={handleSubmit} className="admin-add-user-form">
-        {formError && (
-          <Alert variant="danger" icon={<AlertCircle size={15} />} style={{ marginBottom: '14px' }}>
-            {formError}
-          </Alert>
-        )}
-
+      <form onSubmit={handleSubmit(submit)} className="admin-add-user-form form-stack">
         <Input
-          label="Full Name"
+          label="Full Name *"
           placeholder="e.g. Babar Azam"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
           autoFocus
+          error={errors.name?.message}
+          {...register('name', { validate: (v) => !!v.trim() || 'Please enter the user’s name.' })}
         />
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+        <div className="form-grid-2">
           <Input
             label="Phone Number"
             placeholder="0300-1234567"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
+            error={errors.phone?.message}
+            {...register('phone', {
+              validate: (v, all) => !!v.trim() || !!all.email.trim() || 'Give a phone number or an email.',
+            })}
           />
-
           <Input
             label="Email Address"
             type="email"
             placeholder="captain@club.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            error={errors.email?.message}
+            {...register('email', {
+              pattern: { value: /^$|^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: 'Enter a valid email.' },
+            })}
           />
         </div>
 
-        {/* Assigned Role - Interactive Visual Selection Cards */}
-        <div className="form-group" style={{ marginBottom: '16px' }}>
+        {/* Role: selectable cards */}
+        <div className="form-group">
           <label className="form-label" style={{ display: 'block', marginBottom: '8px' }}>
             Assign Role Permission *
           </label>
           <div className="modal-role-picker-grid">
-            {ROLE_LIST.map((r) => {
-              const RoleIcon = r.icon;
+            {ROLE_LIST.filter((r) => r.value !== 'super_admin').map((r) => {
               const isSelected = role === r.value;
               return (
                 <button
                   key={r.value}
                   type="button"
                   className={`modal-role-card ${isSelected ? 'selected' : ''}`}
-                  onClick={() => setRole(r.value as any)}
+                  aria-pressed={isSelected}
+                  onClick={() => setValue('role', r.value)}
                 >
                   <div className="modal-role-card-header">
-                    <div
-                      className="modal-role-card-icon-box"
-                      style={{
-                        backgroundColor: r.bgColor,
-                        color: r.color,
-                        borderColor: r.borderColor,
-                      }}
-                    >
-                      <RoleIcon size={13} strokeWidth={2.5} />
-                    </div>
-                    <div className="modal-role-card-check-pill">
-                      {isSelected && <Check size={11} strokeWidth={3} />}
-                    </div>
+                    <div className="modal-role-card-check-pill">{isSelected && <Check size={11} strokeWidth={3} />}</div>
                   </div>
                   <div className="modal-role-card-title">{r.label}</div>
                   <div className="modal-role-card-desc">{r.description}</div>
@@ -146,22 +129,16 @@ export const AddUserModal: React.FC<AddUserModalProps> = ({
         </div>
 
         <Input
-          label="Initial Password"
-          placeholder="password123"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-          helperText="Default temporary password for first login."
+          label="Initial Password *"
+          type="text"
+          autoComplete="off"
+          helperText="Choose one and share it with the user."
+          error={errors.password?.message}
+          {...register('password', {
+            required: 'Choose a password.',
+            minLength: { value: PASSWORD_MIN_LENGTH, message: `At least ${PASSWORD_MIN_LENGTH} characters.` },
+          })}
         />
-
-        <div className="modal-actions" style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-          <Button variant="secondary" size="sm" onClick={handleClose}>
-            Cancel
-          </Button>
-          <Button variant="primary" size="sm" type="submit" loading={isPending}>
-            {isPending ? 'Creating User...' : 'Create Account'}
-          </Button>
-        </div>
       </form>
     </Modal>
   );

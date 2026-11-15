@@ -3,10 +3,14 @@
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Modal } from './Modal';
-import { Input, Select, Button, Alert } from './ui';
+import { Input, Select, Button, Alert, Checkbox } from './ui';
+import { showToast } from '../lib/alerts';
 import { fetchApi } from '../lib/api';
-import { PLAYER_ROLE_OPTIONS, PlayerRole } from '../constants';
+import { PLAYER_ROLE_OPTIONS, PlayerRole, PASSWORD_MIN_LENGTH } from '../constants';
 import { RegisterPlayerFormValues } from '../types';
+
+/** Optional sign-in for the new player (phone + a first password they must change). */
+type FormValues = RegisterPlayerFormValues & { allowSignIn: boolean; loginPassword: string };
 
 interface RegisterPlayerModalProps {
   isOpen: boolean;
@@ -25,9 +29,13 @@ export const RegisterPlayerModal: React.FC<RegisterPlayerModalProps> = ({
     register,
     handleSubmit,
     reset,
+    watch,
+    setValue,
     formState: { errors, isSubmitting },
-  } = useForm<RegisterPlayerFormValues>({
+  } = useForm<FormValues>({
     defaultValues: {
+      allowSignIn: false,
+      loginPassword: '',
       name: '',
       phone: '',
       email: '',
@@ -43,7 +51,9 @@ export const RegisterPlayerModal: React.FC<RegisterPlayerModalProps> = ({
     onClose();
   };
 
-  const onSubmit = async (values: RegisterPlayerFormValues) => {
+  const allowSignIn = watch('allowSignIn');
+
+  const onSubmit = async (values: FormValues) => {
     setServerError(null);
     try {
       const payload = {
@@ -55,12 +65,24 @@ export const RegisterPlayerModal: React.FC<RegisterPlayerModalProps> = ({
         notes: values.notes || undefined,
       };
 
-      const res = await fetchApi<{ success: boolean }>('/players', {
+      const res = await fetchApi<{ success: boolean; player?: { _id?: string; id?: string } }>('/players', {
         method: 'POST',
         body: JSON.stringify(payload),
       });
 
       if (res.success) {
+        const playerId = res.player?._id || res.player?.id;
+        if (values.allowSignIn && playerId) {
+          const login = await fetchApi<{ success: boolean; message?: string }>(`/players/${playerId}/login`, {
+            method: 'PUT',
+            body: JSON.stringify({ password: values.loginPassword }),
+          });
+          if (login.success) {
+            showToast.success('Player saved and can sign in. Share the phone number and password with them.');
+          } else {
+            showToast.warning(`Player saved, but sign-in was not enabled: ${login.message || 'try again from their profile.'}`);
+          }
+        }
         reset();
         onSuccess();
         onClose();
@@ -107,9 +129,11 @@ export const RegisterPlayerModal: React.FC<RegisterPlayerModalProps> = ({
             error={errors.name?.message}
           />
           <Input
-            label="Phone / WhatsApp"
+            label={allowSignIn ? 'Phone / WhatsApp *' : 'Phone / WhatsApp'}
             placeholder="e.g. 0300-1234567"
-            {...register('phone')}
+            {...register('phone', {
+              validate: (v, all) => !all.allowSignIn || !!v.trim() || 'Needed for sign-in: the player signs in with it.',
+            })}
             error={errors.phone?.message}
           />
         </div>
@@ -144,6 +168,29 @@ export const RegisterPlayerModal: React.FC<RegisterPlayerModalProps> = ({
           {...register('notes')}
           error={errors.notes?.message}
         />
+
+        <div className="form-section-divider" />
+        <Checkbox
+          label="Let this player sign in"
+          description="They sign in with their phone number and see only their own ledger."
+          checked={allowSignIn}
+          onChange={(e) => setValue('allowSignIn', e.target.checked, { shouldValidate: false })}
+        />
+        {allowSignIn && (
+          <Input
+            label="First password *"
+            type="text"
+            autoComplete="off"
+            helperText="Share it with the player. They will be asked to choose their own after signing in."
+            {...register('loginPassword', {
+              validate: (v, all) =>
+                !all.allowSignIn ||
+                v.length >= PASSWORD_MIN_LENGTH ||
+                `At least ${PASSWORD_MIN_LENGTH} characters.`,
+            })}
+            error={errors.loginPassword?.message}
+          />
+        )}
       </form>
     </Modal>
   );

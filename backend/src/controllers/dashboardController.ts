@@ -36,3 +36,9 @@ export const getMoneyLedger = asyncHandler(async (req: AuthRequest, res: Respons
   );
   res.status(HTTP_STATUS.OK).json({ success: true, ...result });
 });
+
+/** Chart data for the dashboard: monthly cash flow, spend by category, tournament profit / loss. */
+export const getDashboardCharts = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const charts = await dashboardService.getCharts(req.user!.tenantId, { id: req.user!.id, role: req.user!.role });
+  res.status(HTTP_STATUS.OK).json({ success: true, ...charts });
+});

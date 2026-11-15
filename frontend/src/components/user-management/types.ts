@@ -4,7 +4,7 @@ export interface ManagedUser {
   name: string;
   email: string;
   phone?: string;
-  role: 'super_admin' | 'admin' | 'captain' | 'treasurer' | 'viewer';
+  role: 'super_admin' | 'admin' | 'captain' | 'treasurer' | 'viewer' | 'player';
   roleLabel: string;
   isCaptain: boolean;
   isPlayer: boolean;

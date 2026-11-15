@@ -25,6 +25,10 @@ import { useIsMobile } from '../../../lib/useMediaQuery';
 import { getPlayerReturnColumns, getPlayerMatchFeeColumns } from '../../../columns/playerDetailColumns';
 import { DetailNav } from '../../../components/DetailNav';
 import { SegmentedTabs } from '../../../components/ui';
+import { PlayerCharts } from '../../../components/detail-charts';
+import { useAuth } from '../../../lib/auth';
+import { isStaffRole } from '../../../constants';
+import { PlayerLoginCard } from '../../../components/PlayerLoginCard';
 
 type LedgerStatusFilter = 'all' | 'pending' | 'cleared' | 'mom';
 
@@ -33,6 +37,9 @@ export default function PlayerProfilePage() {
   const router = useRouter();
   const id = params?.id as string;
   const queryClient = useQueryClient();
+  // Staff manage the ledger; a player signed in to their own account only reads it.
+  const { user } = useAuth();
+  const canManage = isStaffRole(user?.role);
 
   // Tournament-Wise Ledger States
   const [preferredView, setViewMode] = useState<'grid' | 'table'>('grid');
@@ -63,6 +70,7 @@ export default function PlayerProfilePage() {
   const tourneysQuery = useQuery({
     queryKey: queryKeys.tournaments(),
     queryFn: () => fetchApi<{ success: boolean; tournaments: any[] }>('/tournaments'),
+    enabled: canManage, // only the staff-only Return dialog needs it
   });
 
   const data = playerQuery.data;
@@ -306,12 +314,9 @@ export default function PlayerProfilePage() {
       );
     });
 
-    return Array.from(groupsMap.values()).sort((a, b) => {
-      if (a.isFriendly) return 1;
-      if (b.isFriendly) return -1;
-      if (b.pendingDue !== a.pendingDue) return b.pendingDue - a.pendingDue;
-      return a.name.localeCompare(b.name);
-    });
+    // Newest first: the box whose latest match is most recent goes on top (matches are already sorted).
+    const latest = (grp: { matches: any[] }) => new Date(grp.matches[0]?.matchId?.matchDate || 0).getTime();
+    return Array.from(groupsMap.values()).sort((a, b) => latest(b) - latest(a) || a.name.localeCompare(b.name));
   }, [matchHistory, playerReturns, tournamentsMap]);
 
   const displayedGroups = useMemo(() => {
@@ -384,29 +389,31 @@ export default function PlayerProfilePage() {
       />
 
       <div className="player-detail-compact-container">
-        <DetailNav back={{ href: "/players", label: "Back to Players" }}>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setIsReturnOpen(true)}
-          >
-            Return / Payout Money
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setIsEditOpen(true)}
-          >
-            Edit Profile
-          </Button>
-          <Button
-            variant="danger"
-            size="sm"
-            onClick={handleDeletePlayer}
-          >
-            Deactivate
-          </Button>
-        </DetailNav>
+        {canManage && (
+          <DetailNav back={{ href: "/players", label: "Back to Players" }}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setIsReturnOpen(true)}
+            >
+              Return / Payout Money
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setIsEditOpen(true)}
+            >
+              Edit Profile
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={handleDeletePlayer}
+            >
+              Deactivate
+            </Button>
+          </DetailNav>
+        )}
 
         {/* Single Integrated Player Overview & KPI Banner */}
         <div className="player-profile-unified-card">
@@ -484,6 +491,13 @@ export default function PlayerProfilePage() {
               </span>
             </div>
           </div>
+        </div>
+
+        {canManage && <PlayerLoginCard playerId={id} hasPhone={!!player?.phone} />}
+
+        {/* Charts: fees per match and matches by tournament */}
+        <div style={{ marginTop: '16px' }}>
+          <PlayerCharts matchHistory={matchHistory} />
         </div>
 
         {/* Tournament-Wise Separate Ledger Boxes */}
@@ -577,7 +591,7 @@ export default function PlayerProfilePage() {
                 </div>
               )}
 
-              {pendingDue > 0 && (
+              {canManage && pendingDue > 0 && (
                 <Button
                   variant="success"
                   size="sm"
@@ -780,7 +794,7 @@ export default function PlayerProfilePage() {
                                   </div>
                                 </div>
 
-                                <div style={{ display: 'flex', gap: '4px' }}>
+                                {canManage && <div style={{ display: 'flex', gap: '4px' }}>
                                   {!isPaid && (
                                     <Button
                                       variant="success"
@@ -800,7 +814,7 @@ export default function PlayerProfilePage() {
                                     title="Edit Match Payment"
                                     style={{ height: '26px', padding: '0 6px' }}
                                   />
-                                </div>
+                                </div>}
                               </div>
                             </div>
                           );
@@ -847,7 +861,7 @@ export default function PlayerProfilePage() {
                         </div>
 
                         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                          {grp.pendingDue > 0 && (
+                          {canManage && grp.pendingDue > 0 && (
                             <Button
                               variant="success"
                               size="sm"
@@ -1063,7 +1077,7 @@ export default function PlayerProfilePage() {
                         )}
                       </div>
 
-                      {grp.pendingDue > 0 && (
+                      {canManage && grp.pendingDue > 0 && (
                         <Button
                           variant="success"
                           size="sm"
@@ -1151,7 +1165,9 @@ export default function PlayerProfilePage() {
                           return due > 0 ? 'row-pending-due' : '';
                         }}
                         emptyMessage="No matches recorded for this tournament."
-                        columns={getPlayerMatchFeeColumns({ momAwards, handleQuickMarkPaid, setEditingPayment })}
+                        columns={getPlayerMatchFeeColumns({ momAwards, handleQuickMarkPaid, setEditingPayment }).filter(
+                          (c) => canManage || c.header !== 'Actions'
+                        )}
                       />
                     </div>
                   )}
@@ -1204,14 +1220,16 @@ export default function PlayerProfilePage() {
               </div>
             </div>
 
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setIsReturnOpen(true)}
-              style={{ fontWeight: 700, background: '#e2e8f0', borderColor: '#94a3b8', color: '#334155' }}
-            >
-              Issue Return / Refund
-            </Button>
+            {canManage && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setIsReturnOpen(true)}
+                style={{ fontWeight: 700, background: '#e2e8f0', borderColor: '#94a3b8', color: '#334155' }}
+              >
+                Issue Return / Refund
+              </Button>
+            )}
           </div>
 
           <div style={{ padding: '0' }}>
@@ -1219,7 +1237,7 @@ export default function PlayerProfilePage() {
               data={playerReturns}
               keyExtractor={(ret: any) => ret._id}
               emptyMessage="No return or payout records for this player yet."
-              columns={getPlayerReturnColumns({ handleDeleteReturn })}
+              columns={getPlayerReturnColumns({ handleDeleteReturn }).filter((c) => canManage || c.header !== 'Action')}
             />
           </div>
         </div>

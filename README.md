@@ -54,15 +54,17 @@ This populates:
 - **Team Expenditures & Sponsor Investments**
 
 ### 3. Start Backend & Frontend Dev Servers
-In Terminal 1 (Backend):
+First time only, install packages for the root, backend and frontend:
 ```bash
-npm run dev:backend
+npm run install:all
 ```
-Backend runs on: `http://localhost:5000`
 
-In Terminal 2 (Frontend):
+Then start both servers with one command (logs are prefixed `[backend]` / `[frontend]`; Ctrl+C stops both):
 ```bash
-npm run dev:frontend
+npm run dev
 ```
-Frontend runs on: `http://localhost:3000`
+- Backend runs on: `http://localhost:5000`
+- Frontend runs on: `http://localhost:3000`
+
+To run only one of them: `npm run dev:backend` or `npm run dev:frontend`.
 "# captains-portal" 

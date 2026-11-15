@@ -6,12 +6,18 @@ import { fetchApi } from './api';
 
 const PUBLIC_PATHS = ['/login', '/register'];
 
+/** Where a user lands after signing in: players go straight to their own ledger. */
+export const homePathFor = (user?: { role?: string; playerId?: string } | null) =>
+  user?.role === 'player' && user.playerId ? `/players/${user.playerId}` : '/';
+
 export interface UserSession {
   id: string;
   name: string;
   email: string;
   phone?: string;
-  role: 'super_admin' | 'captain' | 'treasurer' | 'viewer' | string;
+  role: 'super_admin' | 'admin' | 'captain' | 'treasurer' | 'viewer' | 'player' | string;
+  /** Someone else set this password (e.g. a captain enabling a player login): ask for a new one. */
+  mustChangePassword?: boolean;
   tenantId?: string;
   playerId?: string;
   player?: {
@@ -29,7 +35,7 @@ interface AuthContextType {
   token: string | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  login: (phoneOrEmail: string, password?: string) => Promise<{ success: boolean; message?: string }>;
+  login: (phoneOrEmail: string, password?: string) => Promise<{ success: boolean; message?: string; home?: string }>;
   register: (data: { name: string; phone?: string; email?: string; password: string; teamName?: string }) => Promise<{ success: boolean; message?: string }>;
   logout: () => void;
   /** Re-reads the signed-in user from the API (e.g. after editing the profile). */
@@ -82,6 +88,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 tenantId: res.user.tenantId,
                 playerId: res.user.playerId,
                 player: res.user.player,
+                mustChangePassword: Boolean(res.user.mustChangePassword),
               };
               setUser(u);
               localStorage.setItem('cp_user', JSON.stringify(u));
@@ -123,13 +130,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           phone: res.user.phone,
           role: res.user.role,
           tenantId: res.user.tenantId,
+          playerId: res.user.playerId,
+          player: res.user.player,
+          mustChangePassword: Boolean(res.user.mustChangePassword),
         };
 
         setToken(res.token);
         setUser(userObj);
         localStorage.setItem('token', res.token);
         localStorage.setItem('cp_user', JSON.stringify(userObj));
-        return { success: true };
+        return { success: true, home: homePathFor(userObj) };
       }
 
       return { success: false, message: res.message || 'Login failed' };
@@ -158,6 +168,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           phone: res.user.phone,
           role: res.user.role,
           tenantId: res.user.tenantId,
+          playerId: res.user.playerId,
+          player: res.user.player,
+          mustChangePassword: Boolean(res.user.mustChangePassword),
         };
 
         setToken(res.token);
@@ -185,6 +198,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         tenantId: res.user.tenantId,
         playerId: res.user.playerId,
         player: res.user.player,
+        mustChangePassword: Boolean(res.user.mustChangePassword),
       };
       setUser(u);
       localStorage.setItem('cp_user', JSON.stringify(u));
@@ -206,6 +220,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (PUBLIC_PATHS.includes(pathname)) return;
     router.replace('/login');
   }, [isLoading, token, pathname, router]);
+
+  // Player accounts only have their own ledger and Settings. The API enforces this; here we just
+  // keep them off pages that would only show "access denied".
+  useEffect(() => {
+    if (!user || user.role !== 'player') return;
+    const ownLedger = user.playerId ? `/players/${user.playerId}` : '/settings';
+    const allowed = pathname === ownLedger || pathname === '/settings' || PUBLIC_PATHS.includes(pathname);
+    if (!allowed) router.replace(ownLedger);
+  }, [user, pathname, router]);
 
   return (
     <AuthContext.Provider

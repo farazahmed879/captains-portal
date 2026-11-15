@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Avatar } from '../ui';
+import { InstallAppButton } from '../InstallAppButton';
+import { NotificationBell } from '../NotificationBell';
 
 export interface TopbarUserMenuProps {
   isAuthenticated: boolean;
@@ -37,13 +39,16 @@ export const TopbarUserMenu: React.FC<TopbarUserMenuProps> = ({
   }
 
   return (
+    <>
+    <InstallAppButton />
+    <NotificationBell />
     <div className="header-user-pill">
       {/* User Profile Button Trigger */}
       <button
         type="button"
         className="header-user-btn"
         onClick={onOpenProfile}
-        title="Click to view your profile"
+        title="Profile and settings"
         id="header-user-profile-btn"
       >
         <Avatar
@@ -72,5 +77,6 @@ export const TopbarUserMenu: React.FC<TopbarUserMenuProps> = ({
         <span className="btn-label">Logout</span>
       </Button>
     </div>
+    </>
   );
 };

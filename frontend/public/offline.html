@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f172a">
+  <title>Offline · Captains Portal</title>
+  <style>
+    :root { color-scheme: light; }
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: #f8fafc; color: #0f172a; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 16px; box-sizing: border-box; }
+    main { max-width: 340px; text-align: center; }
+    img { width: 56px; height: 56px; border-radius: 14px; }
+    h1 { font-size: 18px; margin: 16px 0 6px; }
+    p { color: #64748b; margin: 0 0 20px; }
+    button { height: 38px; padding: 0 18px; border: 0; border-radius: 9px; background: #0f172a; color: #fff;
+      font: 600 14px system-ui, sans-serif; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="/images/logo.svg" alt="">
+    <h1>You're offline</h1>
+    <p>Captains Portal needs a connection to load your team's latest numbers. Check your internet and try again.</p>
+    <button type="button" onclick="location.reload()">Try again</button>
+  </main>
+</body>
+</html>

@@ -37,3 +37,17 @@ export const DATE_PICKER = {
   weekdayNames: ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'],
   yearsPerPage: 12,
 } as const;
+
+/** Installable app (PWA) settings, used by the web manifest, the layout and the install button. */
+export const PWA = {
+  themeColor: '#0f172a',
+  backgroundColor: '#f8fafc',
+  serviceWorkerPath: '/sw.js',
+} as const;
+
+/** Rows shown in each dashboard widget's list; the rest are under the widget's "View all" link. */
+export const DASHBOARD_LIST_LIMIT = 5;
+
+/** Accounts without a real email get a generated one ending in this; never show it to the user. */
+export const PLACEHOLDER_EMAIL_DOMAIN = '.captainsportal.local';
+export const isPlaceholderEmail = (email?: string | null) => !!email && email.toLowerCase().endsWith(PLACEHOLDER_EMAIL_DOMAIN);

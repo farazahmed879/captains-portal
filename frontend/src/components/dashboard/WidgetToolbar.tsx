@@ -24,7 +24,7 @@ export const WidgetToolbar: React.FC<WidgetToolbarProps> = ({
     <div className="widget-toolbar">
       <div className="widget-toolbar-left">
         <div className="widget-toolbar-title">
-          <span>Personalized Widgets:</span>
+          <span>Widgets</span>
         </div>
       </div>
 
@@ -36,7 +36,7 @@ export const WidgetToolbar: React.FC<WidgetToolbarProps> = ({
             onClick={() => onToggleWidget("players")}
             title="Toggle Player Widget"
           >
-            <span>Player Widget</span>
+            <span>Players</span>
           </Button>
 
           {/* Tournament Widget Toggle */}
@@ -45,7 +45,7 @@ export const WidgetToolbar: React.FC<WidgetToolbarProps> = ({
             onClick={() => onToggleWidget("tournaments")}
             title="Toggle Tournament Widget"
           >
-            <span>Tournament Widget</span>
+            <span>Tournaments</span>
           </Button>
 
           {/* Team Widget Toggle */}
@@ -54,7 +54,7 @@ export const WidgetToolbar: React.FC<WidgetToolbarProps> = ({
             onClick={() => onToggleWidget("teams")}
             title="Toggle Team Widget"
           >
-            <span>Team Widget</span>
+            <span>Teams</span>
           </Button>
 
           {/* Sponsor Widget Toggle */}
@@ -63,7 +63,7 @@ export const WidgetToolbar: React.FC<WidgetToolbarProps> = ({
             onClick={() => onToggleWidget("sponsors")}
             title="Toggle Sponsor Widget"
           >
-            <span>Sponsor Widget</span>
+            <span>Sponsors</span>
           </Button>
         </div>
 

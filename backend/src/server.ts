@@ -23,6 +23,9 @@ import sponsorRoutes from './routes/sponsorRoutes';
 import dashboardRoutes from './routes/dashboardRoutes';
 import playerReturnRoutes from './routes/playerReturnRoutes';
 import userRoutes from './routes/userRoutes';
+import backupRoutes from './routes/backupRoutes';
+import notificationRoutes from './routes/notificationRoutes';
+import { startBackupScheduler } from './jobs/backupScheduler';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -32,7 +35,7 @@ connectDB();
 connectPrisma();
 
 // Middlewares
-app.use(cors({ origin: '*' }));
+app.use(cors({ origin: '*', exposedHeaders: ['Content-Disposition'] })); // lets the browser read download file names
 app.use(express.json());
 
 // Swagger API Documentation
@@ -59,6 +62,8 @@ app.use('/api/expenses', expenseRoutes);
 app.use('/api/sponsors', sponsorRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/backups', backupRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // 404 Handler
 app.use((req: Request, res: Response) => {
@@ -71,6 +76,7 @@ app.use(errorHandler);
 app.listen(PORT, () => {
   console.log(`🚀 Captains Portal Backend Server is running on http://localhost:${PORT}`);
   console.log(`📑 Swagger Documentation available at http://localhost:${PORT}/api/docs`);
+  startBackupScheduler();
 });
 
 export default app;

@@ -11,6 +11,7 @@ import { stripProtectedFields } from '../utils/tenantGuard';
 import { MatchPayment as MatchPaymentModel } from '../models/MatchPayment';
 import { Match as MatchModel } from '../models/Match';
 import { PlayerReturn as PlayerReturnModel } from '../models/PlayerReturn';
+import { playerLoginService } from './playerLogin.service';
 import '../models/Tournament'; // registers the model used by populate()
 
 /** Rejects team ids that don't belong to the caller's tenant. */
@@ -189,6 +190,8 @@ export class PlayerService {
   async updatePlayer(id: string, tenantId: string, rawData: any) {
     const data = stripProtectedFields(rawData);
     await assertTeamsInTenant(tenantId, data.teamIds);
+    // A player who can sign in uses this phone to do so: update (and validate) their login first.
+    if ('phone' in data) await playerLoginService.syncPhone(tenantId, id, data.phone);
     const updated = await playerRepository.update(id, tenantId, data);
     if (!updated) {
       throw ApiError.notFound(MESSAGES.PLAYER_NOT_FOUND);
@@ -209,6 +212,7 @@ export class PlayerService {
     await Promise.all([
       prisma.matchPayment.deleteMany({ where: { tenantId, playerId: id } }),
       prisma.playerReturn.deleteMany({ where: { tenantId, playerId: id } }),
+      playerLoginService.removeForPlayer(tenantId, id),
     ]);
 
     return {

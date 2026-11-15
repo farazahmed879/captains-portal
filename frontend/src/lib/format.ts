@@ -78,3 +78,28 @@ export const formatDateWithDay = (
   const year = date.getFullYear();
   return `${weekday}, ${day} ${month} ${year}`;
 };
+
+/** Short money figure for chart axes and labels, e.g. 1500 -> "1.5K", 250000 -> "250K", 1200000 -> "1.2M". */
+export const formatCompact = (val?: number | null): string => {
+  const n = val || 0;
+  const abs = Math.abs(n);
+  const sign = n < 0 ? '−' : '';
+  const trim = (x: number) => (x >= 100 ? Math.round(x).toString() : x.toFixed(1).replace(/\.0$/, ''));
+  if (abs >= 1_000_000) return `${sign}${trim(abs / 1_000_000)}M`;
+  if (abs >= 1_000) return `${sign}${trim(abs / 1_000)}K`;
+  return `${sign}${Math.round(abs)}`;
+};
+
+/** "2026-07" -> "Jul" (or "Jul 2026" with the year), for chart month labels. */
+export const formatMonthKey = (key: string, withYear = false): string => {
+  const [y, m] = key.split('-').map(Number);
+  const name = SHORT_MONTHS[(m || 1) - 1] || key;
+  return withYear ? `${name} ${y}` : name;
+};
+
+/** Signed money, sign before the currency: 9000 -> "+Rs. 9,000", -5400 -> "−Rs. 5,400", 0 -> "Rs. 0". */
+export const formatSignedCurrency = (val?: number | null): string => {
+  const n = val || 0;
+  if (n === 0) return formatCurrency(0);
+  return `${n > 0 ? '+' : '−'}${formatCurrency(Math.abs(n))}`;
+};

@@ -1,14 +1,14 @@
 import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Badge, Button, SubCard, KpiCell, CustomSelect } from '../ui';
+import { Badge, SubCard, KpiCell, CustomSelect } from '../ui';
 import {
   TrophyIcon, ChevronRightIcon
 } from '../icons';
 import { DashboardWidgetWrapper } from './DashboardWidgetWrapper';
 import styles from './TournamentWidgetCard.module.css';
 import { formatNumber } from '../../lib/format';
-import { EMPTY_VALUE } from '../../constants';
+import { DASHBOARD_LIST_LIMIT, EMPTY_VALUE } from '../../constants';
 
 export interface TournamentWidgetCardProps {
   tournamentsList: any[];
@@ -45,27 +45,18 @@ export const TournamentWidgetCard: React.FC<TournamentWidgetCardProps> = ({
     </div>
   );
 
-  const footerContent = selectedTournament ? (
+  // Compact footer: the list page on the left, the selected item's page on the right.
+  const footerContent = (
     <>
-      <span>Open full tournament breakdown for {selectedTournament.name}</span>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <Link href="/tournaments" style={{ color: 'var(--text-secondary)' }}>
-          <span>View All</span>
-        </Link>
-        <span style={{ color: '#cbd5e1' }}>•</span>
-        <Link href={`/tournaments/${selectedTournament._id}`}>
-          <span>Tournament Profile</span>
-          <ChevronRightIcon size={12} />
-        </Link>
-      </div>
-    </>
-  ) : (
-    <>
-      <span>Browse all tournaments & entry fees</span>
-      <Link href="/tournaments">
-        <span>View All Tournaments</span>
-        <ChevronRightIcon size={12} />
-      </Link>
+      <Link href="/tournaments">All tournaments</Link>
+      {selectedTournament && (
+        <span className="widget-footer-actions">
+          <Link href={`/tournaments/${selectedTournament._id}`}>
+            Open tournament
+            <ChevronRightIcon size={12} />
+          </Link>
+        </span>
+      )}
     </>
   );
 
@@ -134,7 +125,7 @@ export const TournamentWidgetCard: React.FC<TournamentWidgetCardProps> = ({
           </SubCard>
 
           {/* 4 Financial KPI Cells */}
-          <div className={`r-grid-4 ${styles.kpiGrid4}`}>
+          <div className="widget-kpi-row">
             <KpiCell
               label="Entry Fee"
               value={`Rs. ${formatNumber(selectedTournament.entryFee || 0)}`}
@@ -164,24 +155,6 @@ export const TournamentWidgetCard: React.FC<TournamentWidgetCardProps> = ({
             />
           </div>
 
-          {/* Secondary Info & Switch Back */}
-          <SubCard
-            padding="sm"
-            borderRadius="8px"
-            className={styles.secondaryInfoBar}
-          >
-            <span>
-              Team: <strong>{selectedTournament.teamId?.name || EMPTY_VALUE}</strong>
-            </span>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => onSelectTournament('all')}
-              className={styles.switchAllBtn}
-            >
-              ← Switch to All Tournaments
-            </Button>
-          </SubCard>
         </div>
       ) : (
         /* OPTION B: ALL TOURNAMENTS OVERVIEW */
@@ -215,7 +188,7 @@ export const TournamentWidgetCard: React.FC<TournamentWidgetCardProps> = ({
                 No tournaments registered yet.
               </div>
             ) : (
-              tournamentsList.slice(0, 4).map((trn) => {
+              tournamentsList.slice(0, DASHBOARD_LIST_LIMIT).map((trn) => {
                 const netPnl = trn.financials?.netPnl ?? 0;
                 const isProfitable = netPnl >= 0;
 

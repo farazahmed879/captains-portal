@@ -1,3 +1,4 @@
+node_modules/
 /backend/node_modules
 /frontend/node_modules
 /frontend/.next/static
@@ -9,3 +10,6 @@
 !**/.env.example
 /backend/dist
 *.tsbuildinfo
+
+# Database backups (contain all club data)
+/backend/backups

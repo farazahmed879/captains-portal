@@ -10,6 +10,7 @@ export * from './assets';
 export * from './app';
 export * from './navigation';
 export * from './badgeVariants';
+export * from './charts';
 
 export interface SelectOption<T = string> {
   value: T;
@@ -192,8 +193,17 @@ export const USER_ROLE_LABELS: Record<UserRole, string> = {
   [UserRole.ADMIN]: 'Admin',
   [UserRole.CAPTAIN]: 'Captain',
   [UserRole.TREASURER]: 'Treasurer',
-  [UserRole.VIEWER]: 'Player / Viewer',
+  [UserRole.VIEWER]: 'Viewer',
+  [UserRole.PLAYER]: 'Player',
 };
+
+/** Roles that can add / edit / delete club data (mirrors WRITE_ROLES on the API). */
+export const STAFF_ROLES: string[] = [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.CAPTAIN, UserRole.TREASURER];
+export const isStaffRole = (role?: string) => !!role && STAFF_ROLES.includes(role);
+export const isPlayerRole = (role?: string) => role === UserRole.PLAYER;
+
+/** Shortest password the API accepts. */
+export const PASSWORD_MIN_LENGTH = 6;
 
 export const getUserRoleLabel = (role?: string): string =>
   (role && USER_ROLE_LABELS[role as UserRole]) || role || '';

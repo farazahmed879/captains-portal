@@ -1,40 +1,16 @@
-.blueIcon {
-  background: rgba(15, 23, 42, 0.08);
-  color: var(--accent-blue);
-}
-
-.greenIcon {
-  background: rgba(15, 23, 42, 0.08);
-  color: var(--accent-green);
-}
-
+/* Only money direction gets colour: green for money in / profit, red for a loss. */
 .greenValue {
   color: var(--accent-green);
 }
 
-.amberIcon {
-  background: rgba(15, 23, 42, 0.08);
-  color: var(--accent-amber);
-}
-
-.amberValue {
-  color: var(--accent-amber);
-}
-
-.roseIcon {
-  background: rgba(15, 23, 42, 0.08);
-  color: var(--accent-rose);
+.profitValue {
+  color: var(--accent-green);
 }
 
 .roseValue {
   color: var(--accent-rose);
 }
 
-.purpleIcon {
-  background: rgba(15, 23, 42, 0.08);
-  color: var(--accent-purple);
-}
-
-.purpleValue {
-  color: var(--accent-purple);
+.neutralValue {
+  color: var(--text-primary);
 }

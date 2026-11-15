@@ -8,6 +8,7 @@ import { Tournament } from '../models/Tournament';
 import { findInvalidTenantRef, stripProtectedFields } from '../utils/tenantGuard';
 import { PaymentStatus } from '../enums';
 import { asyncHandler } from '../utils/asyncHandler';
+import { notificationService } from '../services/notification.service';
 
 /** Ensures every team/tournament/player referenced by a match body belongs to the caller's tenant. */
 const findInvalidMatchRef = (tenantId: string | undefined, body: any) =>
@@ -179,6 +180,12 @@ export const createMatch = asyncHandler(async (req: AuthRequest, res: Response) 
       paymentStatus: 'pending',
     }));
     await MatchPayment.insertMany(paymentDocs);
+    void notificationService.notifyAddedToMatch(
+      req.user!.tenantId,
+      match,
+      squad.map((playerId: string) => ({ playerId: String(playerId), fee: calculatedPerPlayerFee })),
+      req.user!.id
+    );
   }
 
   res.status(201).json({ success: true, match });

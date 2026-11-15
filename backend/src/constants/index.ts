@@ -19,7 +19,7 @@ export const HTTP_STATUS = {
 export const AUTH_CONSTANTS = {
   SALT_ROUNDS: 10,
   TOKEN_EXPIRES_IN: '30d',
-  DEFAULT_PASSWORD: 'password123',
+  PASSWORD_MIN_LENGTH: 6,
   BEARER_PREFIX: 'Bearer ',
 } as const;
 
@@ -27,6 +27,18 @@ export const PAGINATION_CONSTANTS = {
   DEFAULT_PAGE: 1,
   DEFAULT_LIMIT: 20,
   MAX_LIMIT: 100,
+} as const;
+
+/** How many rows the dashboard's short lists show. */
+export const DASHBOARD_LIMITS = {
+  RECENT_MATCHES: 5,
+} as const;
+
+/** Dashboard chart sizes: months of cash flow, spend categories before "Other", tournaments shown. */
+export const DASHBOARD_CHARTS = {
+  MONTHS: 6,
+  SPEND_CATEGORIES: 5,
+  TOURNAMENTS: 6,
 } as const;
 
 export const SYSTEM_DEFAULTS = {
@@ -41,8 +53,9 @@ export const MESSAGES = {
   // Auth
   AUTH_SUCCESS: 'Authenticated successfully',
   LOGIN_REQUIRED_IDENTIFIER: 'Phone number or email is required',
-  LOGIN_INVALID_CREDENTIALS: 'The phone or email you entered is not registered.',
-  LOGIN_INCORRECT_PASSWORD: 'Incorrect password for this account.',
+  // One message for both cases, so sign-in never reveals which phone numbers have an account.
+  LOGIN_INVALID_CREDENTIALS: 'Phone/email or password is incorrect. Players: your captain must turn on your sign-in first.',
+  LOGIN_INCORRECT_PASSWORD: 'Phone/email or password is incorrect. Players: your captain must turn on your sign-in first.',
   ACCOUNT_SUSPENDED: 'Account is deactivated. Please contact your captain or administrator.',
   ACCOUNT_REGISTERED: 'Account registered successfully',
   UNAUTHORIZED_ACCESS: 'Authentication token is missing or invalid',

@@ -1,6 +1,6 @@
 import { Response } from 'express';
 import { AuthRequest } from '../middlewares/auth';
-import { playerService } from '../services';
+import { playerService, playerLoginService } from '../services';
 import { asyncHandler } from '../utils/asyncHandler';
 import { HTTP_STATUS } from '../constants';
 
@@ -53,4 +53,20 @@ export const deletePlayer = asyncHandler(async (req: AuthRequest, res: Response)
     success: true,
     ...result,
   });
+});
+
+/** Sign-in access for a player (captains / treasurers / admins only; see routes). */
+export const getPlayerLogin = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const status = await playerLoginService.getStatus(req.user!.tenantId, String(req.params.id));
+  res.status(HTTP_STATUS.OK).json({ success: true, ...status });
+});
+
+export const enablePlayerLogin = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const status = await playerLoginService.enable(req.user!.tenantId, String(req.params.id), req.body?.password);
+  res.status(HTTP_STATUS.OK).json({ success: true, ...status });
+});
+
+export const disablePlayerLogin = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const status = await playerLoginService.disable(req.user!.tenantId, String(req.params.id));
+  res.status(HTTP_STATUS.OK).json({ success: true, ...status });
 });

@@ -17,6 +17,7 @@ import { ManageTeamPlayersModal } from '../../../components/ManageTeamPlayersMod
 import { EMPTY_VALUE } from '../../../constants';
 import { getTeamTournamentColumns, getTeamMatchColumns, getTeamSquadColumns } from '../../../columns/teamDetailColumns';
 import { DetailNav } from '../../../components/DetailNav';
+import { TeamCharts } from '../../../components/detail-charts';
 
 export default function TeamProfilePage() {
   const params = useParams();
@@ -290,6 +291,9 @@ export default function TeamProfilePage() {
             subtitle={`${stats.matchesWon || 0}W / ${stats.matchesLost || 0}L`}
           />
         </div>
+
+        {/* Charts: results and matches per month */}
+        <TeamCharts matches={matches} />
 
         {/* Tabs for Squad, Matches, Tournaments */}
         <div

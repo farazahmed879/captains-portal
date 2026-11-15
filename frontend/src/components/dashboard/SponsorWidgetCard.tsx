@@ -1,12 +1,13 @@
 import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Badge, Button, SubCard, KpiCell, CustomSelect } from '../ui';
+import { Badge, SubCard, KpiCell, CustomSelect } from '../ui';
 import {
   HandshakeIcon,
   ChevronRightIcon,
 } from '../icons';
 import { DashboardWidgetWrapper } from './DashboardWidgetWrapper';
+import { DASHBOARD_LIST_LIMIT } from '../../constants';
 import styles from './SponsorWidgetCard.module.css';
 import { formatNumber } from '../../lib/format';
 
@@ -48,27 +49,18 @@ export const SponsorWidgetCard: React.FC<SponsorWidgetCardProps> = ({
     </div>
   );
 
-  const footerContent = selectedSponsor ? (
+  // Compact footer: the list page on the left, the selected item's page on the right.
+  const footerContent = (
     <>
-      <span>Open brand contract for {selectedSponsor.companyName || selectedSponsor.sponsorName}</span>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <Link href="/sponsors" style={{ color: 'var(--text-secondary)' }}>
-          <span>View All</span>
-        </Link>
-        <span style={{ color: '#cbd5e1' }}>•</span>
-        <Link href={`/sponsors/${selectedSponsor._id}`}>
-          <span>Sponsor Details</span>
-          <ChevronRightIcon size={12} />
-        </Link>
-      </div>
-    </>
-  ) : (
-    <>
-      <span>View all brand sponsors, deliverables & payouts</span>
-      <Link href="/sponsors">
-        <span>View All Sponsors</span>
-        <ChevronRightIcon size={12} />
-      </Link>
+      <Link href="/sponsors">All sponsors</Link>
+      {selectedSponsor && (
+        <span className="widget-footer-actions">
+          <Link href={`/sponsors/${selectedSponsor._id}`}>
+            Open sponsor
+            <ChevronRightIcon size={12} />
+          </Link>
+        </span>
+      )}
     </>
   );
 
@@ -139,24 +131,6 @@ export const SponsorWidgetCard: React.FC<SponsorWidgetCardProps> = ({
             />
           </div>
 
-          {/* Secondary Info & Switch Back */}
-          <SubCard
-            padding="sm"
-            borderRadius="8px"
-            className={styles.secondaryInfoBar}
-          >
-            <span>
-              Contract: <strong>{selectedSponsor.deliverables || 'Kit & Banner Rights'}</strong>
-            </span>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => onSelectSponsor('all')}
-              className={styles.switchAllBtn}
-            >
-              ← Switch to All Sponsors
-            </Button>
-          </SubCard>
         </div>
       ) : (
         /* OPTION B: ALL SPONSORS OVERVIEW */
@@ -186,7 +160,7 @@ export const SponsorWidgetCard: React.FC<SponsorWidgetCardProps> = ({
                 No sponsors registered yet.
               </div>
             ) : (
-              sponsorsList.slice(0, 4).map((spons) => (
+              sponsorsList.slice(0, DASHBOARD_LIST_LIMIT).map((spons) => (
                 <SubCard
                   key={spons._id}
                   padding="md"
