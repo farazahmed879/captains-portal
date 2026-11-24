@@ -18,7 +18,8 @@ const RANGE = 135;
 const TOTAL_ITEMS = 9;
 
 // Every dock tile shares one quiet fill; colour is not used to tell sections apart.
-const DOCK_TILE = "rgba(255, 255, 255, 0.06)";
+// Solid (not translucent): magnified tiles grow past the bar and must not turn see-through there.
+const DOCK_TILE = "#4f5563";
 
 export const Dock: React.FC = () => {
   const pathname = usePathname();
@@ -41,8 +42,8 @@ export const Dock: React.FC = () => {
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   const effectivePos: DockPosition = isMobile ? "bottom" : position;
-  // No dock on the auth screens, nor for player accounts (they only have their own ledger).
-  const notShown = pathname === "/login" || pathname === "/register" || user?.role === "player";
+  // No dock on the public pages (home, sign-in, register), nor for player accounts (they only have their own ledger).
+  const notShown = pathname === "/" || pathname === "/login" || pathname === "/register" || user?.role === "player";
   const vertical = effectivePos !== "bottom";
 
   useEffect(() => {
@@ -264,7 +265,7 @@ export const Dock: React.FC = () => {
             }}
           >
             <Link
-              href="/"
+              href="/dashboard"
               id="dock-brand"
               className="dock-icon dock-brand"
               aria-label="Captains Portal home"

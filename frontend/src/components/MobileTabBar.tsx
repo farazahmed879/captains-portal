@@ -11,7 +11,8 @@ export const MobileTabBar: React.FC = () => {
   const pathname = usePathname() || '/';
   const { user } = useAuth();
   // Player accounts only have their own ledger, reached from the header.
-  if (pathname === '/login' || pathname === '/register' || isPlayerRole(user?.role)) return null;
+  // Not on the public pages (home, sign-in, register).
+  if (pathname === '/' || pathname === '/login' || pathname === '/register' || isPlayerRole(user?.role)) return null;
 
   return (
     <nav className="mobile-tabbar" aria-label="Main">

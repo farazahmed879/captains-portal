@@ -5,7 +5,7 @@ import { ASSETS } from '../../constants';
 export const TopbarBrand: React.FC = () => {
   return (
     <Link
-      href="/"
+      href="/dashboard"
       className="header-brand"
       title="Go to Dashboard"
       aria-label="Captains Portal Dashboard"

@@ -1,10 +1,14 @@
 import React from 'react';
+import { AlertCircle, Info } from 'lucide-react';
 
 export interface AuthCardProps {
   topIcon?: React.ReactNode;
   title: string;
   subtitle?: string;
+  /** Shown as a red alert (failed sign-in, validation from the server). */
   error?: string | null;
+  /** Shown as a neutral note (e.g. how to reset a password). */
+  notice?: string | null;
   children: React.ReactNode;
   footerPrompt?: React.ReactNode;
 }
@@ -14,6 +18,7 @@ export const AuthCard: React.FC<AuthCardProps> = ({
   title,
   subtitle,
   error,
+  notice,
   children,
   footerPrompt,
 }) => {
@@ -27,23 +32,17 @@ export const AuthCard: React.FC<AuthCardProps> = ({
           {subtitle && <p className="auth-card-subtitle">{subtitle}</p>}
         </div>
 
-        {error && (
-          <div
-            style={{
-              padding: '9px 12px',
-              background: 'rgba(15, 23, 42, 0.08)',
-              border: '1px solid rgba(15, 23, 42, 0.08)',
-              borderRadius: '9px',
-              color: '#cbd5e1',
-              fontSize: '11.5px',
-              fontWeight: 600,
-              marginBottom: '10px',
-            }}
-            role="alert"
-          >
+        {error ? (
+          <div className="auth-alert auth-alert-error" role="alert">
+            <AlertCircle size={16} aria-hidden="true" />
             <span>{error}</span>
           </div>
-        )}
+        ) : notice ? (
+          <div className="auth-alert auth-alert-info" role="status">
+            <Info size={16} aria-hidden="true" />
+            <span>{notice}</span>
+          </div>
+        ) : null}
 
         {children}
 

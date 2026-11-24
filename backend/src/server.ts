@@ -25,6 +25,7 @@ import playerReturnRoutes from './routes/playerReturnRoutes';
 import userRoutes from './routes/userRoutes';
 import backupRoutes from './routes/backupRoutes';
 import notificationRoutes from './routes/notificationRoutes';
+import appearanceRoutes from './routes/appearanceRoutes';
 import { startBackupScheduler } from './jobs/backupScheduler';
 
 const app = express();
@@ -64,6 +65,7 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/backups', backupRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/appearance', appearanceRoutes);
 
 // 404 Handler
 app.use((req: Request, res: Response) => {

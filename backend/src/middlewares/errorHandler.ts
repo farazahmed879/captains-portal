@@ -65,6 +65,12 @@ export const errorHandler = (
     return;
   }
 
+  // Request body over the route's size limit (e.g. an image upload)
+  if (err.type === 'entity.too.large') {
+    res.status(413).json({ success: false, statusCode: 413, message: 'That file is too large.' });
+    return;
+  }
+
   console.error('Unhandled Server Error:', err);
 
   // Errors that carry their own HTTP status are client-facing; anything else is internal

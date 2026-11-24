@@ -67,4 +67,18 @@ npm run dev
 - Frontend runs on: `http://localhost:3000`
 
 To run only one of them: `npm run dev:backend` or `npm run dev:frontend`.
+
+### 4. Run with Docker
+Needs Docker and a filled-in `backend/.env` (the database is MongoDB Atlas; it is not run in Docker).
+```bash
+docker compose up --build -d
+```
+- Web app: `http://localhost:3000` · API: `http://localhost:5000`
+- Weekly backup files are kept in the `backups` Docker volume.
+- On a server, set the API address users' browsers will use before building, because it is built into the web app:
+  `PUBLIC_API_URL=https://api.your-domain.com/api docker compose up --build -d`
+- Stop: `docker compose down` (add `-v` only if you also want to delete the backups volume).
+
+### 5. Deploy to a server
+A single DigitalOcean Droplet with automatic HTTPS (Caddy): see [deploy/README.md](deploy/README.md).
 "# captains-portal" 

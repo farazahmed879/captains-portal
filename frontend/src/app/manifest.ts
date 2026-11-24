@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: APP_INFO.name,
     short_name: APP_INFO.name,
     description: 'Players, match fees, tournaments, sponsors and expenses for your cricket team.',
-    start_url: '/',
+    start_url: '/dashboard', // the installed app opens straight into the portal, not the website
     scope: '/',
     display: 'standalone',
     orientation: 'any',

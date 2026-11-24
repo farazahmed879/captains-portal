@@ -2,27 +2,28 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
-import { useAuth } from '../../lib/auth';
+import { useAuth, DASHBOARD_PATH } from '../../lib/auth';
 import {
-  Phone, Lock, Eye, EyeOff, ArrowRight, Trophy, Users
+  Phone, Lock, Eye, EyeOff, ArrowRight, Trophy, Users, Wallet
 } from 'lucide-react';
-import { AuthTopbar, AuthHero, AuthCard, AuthInput, AuthButton, AuthFooter } from '../../components/auth';
-import { APP_INFO } from '../../constants';
+import { AuthLayout, AuthCard, AuthInput, AuthButton } from '../../components/auth';
 
 interface LoginFormValues {
   phone: string;
   password?: string;
-  rememberMe?: boolean;
 }
 
+/** Demo shortcut: only in local development, never on the live site (the demo account sees real club data). */
+const SHOW_DEMO = process.env.NODE_ENV !== 'production';
+const DEMO = { phone: '0300-9999999', password: 'password123' };
+
 export default function LoginPage() {
-  const router = useRouter();
   const { login } = useAuth();
 
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const {
     register,
@@ -33,17 +34,17 @@ export default function LoginPage() {
     defaultValues: {
       phone: '',
       password: '',
-      rememberMe: true,
     },
   });
 
   const onSubmit = async (values: LoginFormValues) => {
     setServerError(null);
+    setNotice(null);
 
     const result = await login(values.phone.trim(), values.password || '');
 
     if (result.success) {
-      window.location.href = result.home || '/';
+      window.location.href = result.home || DASHBOARD_PATH;
     } else {
       setServerError(result.message || 'Invalid credentials. Please verify your phone number.');
     }
@@ -53,72 +54,39 @@ export default function LoginPage() {
     setValue('phone', demoPhone);
     setValue('password', demoPass);
     setServerError(null);
+    setNotice(null);
 
     const result = await login(demoPhone, demoPass);
     if (result.success) {
-      window.location.href = result.home || '/';
+      window.location.href = result.home || DASHBOARD_PATH;
     } else {
       setServerError(result.message || 'Quick login failed');
     }
   };
 
   return (
-    <div className="auth-split-page">
-      {/* Background glow ambiance */}
-      <div className="auth-split-backdrop" aria-hidden="true">
-        <div className="auth-glow auth-glow-emerald" />
-        <div className="auth-glow auth-glow-blue" />
-        <div className="auth-glow auth-glow-amber" />
-      </div>
-
-      {/* Top Navbar */}
-      <AuthTopbar
-        actionText="New captain?"
-        actionLinkText="Create account"
-        actionHref="/register"
-      />
-
-      {/* Main Split Layout */}
-      <main className="auth-split-body">
-        {/* Left Presentation Hero */}
-        <AuthHero
-          eyebrow="A Little Clarity. A Lot of Power."
-          title={
-            <>
-              Your cricket squad, <br />
-              in a better light.
-            </>
-          }
-          description="A calm, unified space for your cricket team: player ledger, match fees, tournament entry costs, sponsors, and squad scorecards."
-          badges={[
-            { icon: <Trophy size={13} color="#64748b" />, text: APP_INFO.name },
-            { icon: <Users size={13} color="#94a3b8" />, text: 'Squad Ledgers' },
-          ]}
-          bottomText="Less noise. Zero ledger confusion."
-        />
-
+    <AuthLayout
+      topbar={{ actionText: 'New captain?', actionLinkText: 'Create account', actionHref: '/register' }}
+      hero={{
+        eyebrow: 'For cricket captains & treasurers',
+        title: 'Every rupee of your squad, accounted for.',
+        description:
+          'Match fees, tournament entries, sponsors and player dues in one ledger your whole team can trust.',
+        badges: [
+          { icon: <Wallet size={13} />, text: 'Match fees' },
+          { icon: <Users size={13} />, text: 'Player ledgers' },
+          { icon: <Trophy size={13} />, text: 'Tournaments' },
+        ],
+      }}
+    >
         {/* Right Form Card */}
         <AuthCard
           title="Welcome back."
           subtitle="Sign in to your Captains Portal workspace."
           error={serverError}
+          notice={notice}
           footerPrompt={
             <>
-              {/* Divider */}
-              <div className="auth-divider">
-                <span>or quick fill</span>
-              </div>
-
-              {/* Quick Demo Button */}
-              <button
-                type="button"
-                className="auth-social-btn"
-                onClick={() => handleQuickLogin('0300-9999999', 'password123')}
-              >
-                <span>Fill Captain Demo Credentials</span>
-              </button>
-
-              {/* Switch to Register */}
               <div className="auth-switch-prompt">
                 <span>New to Captains Portal?</span>
                 <Link href="/register" className="auth-switch-link">
@@ -126,105 +94,77 @@ export default function LoginPage() {
                 </Link>
               </div>
 
-              {/* Demo Fictional Details Box */}
-              <div className="auth-demo-box">
-                <div className="auth-demo-header">
-                  <span>Demo Only · Test Captain</span>
-                  <button
-                    type="button"
-                    className="auth-demo-fill-btn"
-                    onClick={() => handleQuickLogin('0300-9999999', 'password123')}
-                  >
-                    Apply
-                  </button>
-                </div>
-                <div className="auth-demo-row">
-                  <span>Role:</span>
-                  <strong style={{ color: '#15803d' }}>Captain (Test Captain)</strong>
-                </div>
-                <div className="auth-demo-row">
-                  <span>Phone / Email:</span>
-                  <strong>0300-9999999</strong>
-                </div>
-                <div className="auth-demo-row">
-                  <span>Password:</span>
-                  <strong>password123</strong>
-                </div>
-              </div>
+              {SHOW_DEMO && (
+                <button
+                  type="button"
+                  className="auth-demo-link"
+                  onClick={() => handleQuickLogin(DEMO.phone, DEMO.password)}
+                >
+                  Use demo account <span>(development only)</span>
+                </button>
+              )}
             </>
           }
         >
-          <form onSubmit={handleSubmit(onSubmit)}>
-            {/* Phone / Identifier Input */}
+          <form onSubmit={handleSubmit(onSubmit)} noValidate>
             <AuthInput
-              label="Phone number or Email"
-              placeholder="e.g. 0300-9999999 or test@example.com"
-              autoComplete="username tel"
+              label="Phone number or email"
+              placeholder="0300-1234567"
+              autoComplete="username"
               autoFocus
-              icon={<Phone size={15} />}
+              icon={<Phone size={16} />}
+              hint="Players: use the phone number your captain registered."
               error={errors.phone?.message}
               {...register('phone', {
-                required: 'Please enter your phone number or email',
-                minLength: { value: 5, message: 'Please enter a valid credential' },
+                required: 'Enter your phone number or email.',
+                minLength: { value: 5, message: 'That looks too short.' },
               })}
             />
 
-            {/* Password Input */}
             <AuthInput
               label="Password"
               type={showPassword ? 'text' : 'password'}
-              placeholder="Enter password (password123 for test captain)"
+              placeholder="Your password"
               autoComplete="current-password"
-              icon={<Lock size={15} />}
+              icon={<Lock size={16} />}
               rightElement={
                 <button
                   type="button"
                   className="auth-toggle-password"
                   onClick={() => setShowPassword((s) => !s)}
-                  tabIndex={-1}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
-                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               }
-              {...register('password')}
+              error={errors.password?.message}
+              {...register('password', { required: 'Enter your password.' })}
             />
 
-            {/* Remember Me & Forgot Password Row */}
             <div className="auth-remember-row">
-              <label className="auth-checkbox-label">
-                <input type="checkbox" {...register('rememberMe')} />
-                <span>Remember me</span>
-              </label>
-
-              <a
-                href="#"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setServerError('Password reset: Contact your club super admin or use captain demo credentials.');
+              <button
+                type="button"
+                onClick={() => {
+                  setServerError(null);
+                  setNotice('Ask your captain or club admin to set a new password for you.');
                 }}
                 className="auth-forgot-link"
               >
                 Forgot password?
-              </a>
+              </button>
             </div>
 
-            {/* Submit Button */}
             <AuthButton
               type="submit"
               id="login-submit-btn"
               isLoading={isSubmitting}
-              loadingText="Signing in..."
-              iconRight={<ArrowRight size={15} />}
+              loadingText="Signing in…"
+              iconRight={<ArrowRight size={16} />}
             >
               Sign in
             </AuthButton>
           </form>
         </AuthCard>
-      </main>
-
-      {/* Bottom Legal Footer */}
-      <AuthFooter />
-    </div>
+    </AuthLayout>
   );
 }

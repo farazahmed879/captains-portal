@@ -14,6 +14,8 @@ const FORMAT_VERSION = 1;
 /** Bookkeeping collections that are not part of the club's data. */
 const SKIP_COLLECTIONS = new Set(['backupruns', 'pushsubscriptions']);
 const HISTORY_LIMIT = 20;
+/** Resend's send endpoint (HTTPS, so it works where SMTP ports are blocked). */
+const RESEND_SEND_URL = 'https://api.resend.com/emails';
 
 type Delivery = { status: DeliveryStatus; detail?: string; fileId?: string };
 
@@ -85,6 +87,27 @@ export class BackupService {
     text: string,
     attachment?: { filename: string; content: Buffer }
   ) {
+    if (config.emailProvider === 'resend') {
+      const res = await fetch(RESEND_SEND_URL, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${config.email.resendApiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from: config.email.from,
+          to: [config.email.to],
+          subject,
+          text,
+          attachments: attachment
+            ? [{ filename: attachment.filename, content: attachment.content.toString('base64') }]
+            : undefined,
+        }),
+      });
+      if (!res.ok) {
+        const body: any = await res.json().catch(() => ({}));
+        throw new Error(`Resend: ${body?.message || body?.error || `HTTP ${res.status}`}`);
+      }
+      return;
+    }
+
     const transport = nodemailer.createTransport({
       host: config.email.host,
       port: config.email.port,

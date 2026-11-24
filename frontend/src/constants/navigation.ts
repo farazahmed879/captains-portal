@@ -21,7 +21,7 @@ export interface NavItem {
 
 /** Main sections of the app, used by both the desktop Dock and the phone tab bar. */
 export const NAV_ITEMS: NavItem[] = [
-  { label: 'Dashboard', shortLabel: 'Home', href: '/', icon: DashboardIcon },
+  { label: 'Dashboard', shortLabel: 'Home', href: '/dashboard', icon: DashboardIcon },
   { label: 'Teams', shortLabel: 'Teams', href: '/teams', icon: ShieldAlertIcon },
   { label: 'Players', shortLabel: 'Players', href: '/players', icon: PlayersIcon },
   { label: 'Tournaments', shortLabel: 'Tourneys', href: '/tournaments', icon: TrophyIcon },
@@ -32,4 +32,4 @@ export const NAV_ITEMS: NavItem[] = [
 
 /** True when `pathname` belongs to the section at `href`. */
 export const isNavActive = (pathname: string, href: string) =>
-  href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
+  pathname === href || pathname.startsWith(`${href}/`);

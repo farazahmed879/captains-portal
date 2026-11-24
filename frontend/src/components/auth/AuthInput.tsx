@@ -3,6 +3,8 @@ import React, { forwardRef } from 'react';
 export interface AuthInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   error?: string;
+  /** Small helper line under the field (hidden while an error is shown). */
+  hint?: React.ReactNode;
   icon?: React.ReactNode;
   rightElement?: React.ReactNode;
   containerClassName?: string;
@@ -13,6 +15,7 @@ export const AuthInput = forwardRef<HTMLInputElement, AuthInputProps>(
     {
       label,
       error,
+      hint,
       icon,
       rightElement,
       id,
@@ -42,20 +45,21 @@ export const AuthInput = forwardRef<HTMLInputElement, AuthInputProps>(
             id={inputId}
             className={`auth-input ${className}`.trim()}
             style={{
-              paddingLeft: icon ? '32px' : '10px',
-              paddingRight: rightElement ? '34px' : '10px',
+              paddingLeft: icon ? '38px' : '12px',
+              paddingRight: rightElement ? '40px' : '12px',
             }}
+            aria-invalid={error ? true : undefined}
             {...props}
           />
 
           {rightElement}
         </div>
 
-        {error && (
-          <span className="auth-input-hint" style={{ color: '#dc2626' }}>
-            {error}
-          </span>
-        )}
+        {error ? (
+          <span className="auth-input-hint auth-input-error">{error}</span>
+        ) : hint ? (
+          <span className="auth-input-hint">{hint}</span>
+        ) : null}
       </div>
     );
   }

@@ -7,12 +7,26 @@ import path from 'path';
 export const getBackupConfig = () => {
   const env = process.env;
   const email = {
+    /**
+     * Resend (HTTPS email API) is used when RESEND_API_KEY is set: most hosts (DigitalOcean Droplets,
+     * Railway, Render free) block outbound SMTP ports. Otherwise Gmail SMTP as before.
+     */
+    resendApiKey: env.RESEND_API_KEY || '',
+    /** Sender for Resend. Without a verified domain, onboarding@resend.dev can only mail your own address. */
+    from: env.BACKUP_EMAIL_FROM || 'Captains Portal Backups <onboarding@resend.dev>',
     host: env.SMTP_HOST || 'smtp.gmail.com',
     port: Number(env.SMTP_PORT || 465),
     user: env.SMTP_USER || '',
     pass: env.SMTP_PASS || '',
     to: env.BACKUP_EMAIL_TO || '',
   };
+  const emailProvider: 'resend' | 'smtp' | null = !email.to
+    ? null
+    : email.resendApiKey
+    ? 'resend'
+    : email.user && email.pass
+    ? 'smtp'
+    : null;
   const drive = {
     clientId: env.GOOGLE_DRIVE_CLIENT_ID || '',
     clientSecret: env.GOOGLE_DRIVE_CLIENT_SECRET || '',
@@ -30,7 +44,8 @@ export const getBackupConfig = () => {
     dir: path.resolve(env.BACKUP_DIR || path.join(process.cwd(), 'backups')),
     keepFiles: Math.max(1, Number(env.BACKUP_KEEP_FILES || 8)),
     email,
-    emailConfigured: Boolean(email.user && email.pass && email.to),
+    emailProvider,
+    emailConfigured: emailProvider !== null,
     drive,
     driveConfigured: Boolean(drive.clientId && drive.clientSecret && drive.refreshToken),
     /** Gmail rejects attachments over 25 MB; stay under it with room for encoding. */

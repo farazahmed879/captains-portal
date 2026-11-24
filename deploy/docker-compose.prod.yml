@@ -1,0 +1,55 @@
+# Production on one server (e.g. a DigitalOcean Droplet), behind Caddy with automatic HTTPS.
+#   cd deploy && docker compose -f docker-compose.prod.yml up -d --build
+# Needs deploy/.env (DOMAIN, ACME_EMAIL) and backend/.env. See deploy/README.md.
+#
+# Only Caddy is reachable from the internet (ports 80/443). It sends /api/* to the backend and
+# everything else to the web app, so the site and its API share one address (no CORS, one certificate).
+
+name: captains-portal
+
+services:
+  backend:
+    build: ../backend
+    image: captains-portal-api
+    env_file: ../backend/.env
+    environment:
+      PORT: "5000"
+      NODE_ENV: production
+    volumes:
+      - backups:/app/backups # weekly backup files survive rebuilds and restarts
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ../frontend
+      args:
+        # Same origin as the site: Caddy routes /api to the backend.
+        NEXT_PUBLIC_API_URL: https://${DOMAIN:?Set DOMAIN in deploy/.env}/api
+    image: captains-portal-web
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in deploy/.env}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # HTTPS certificates: keep, or Let's Encrypt rate limits may bite on rebuilds
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - backend
+    restart: unless-stopped
+
+volumes:
+  backups:
+  caddy_data:
+  caddy_config:

@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
-import { useAuth } from '../../lib/auth';
+import { useAuth, DASHBOARD_PATH } from '../../lib/auth';
 import {
   User,
   Phone,
@@ -16,16 +16,9 @@ import {
   Shield,
   Trophy,
   Users,
+  Wallet,
 } from 'lucide-react';
-import {
-  AuthTopbar,
-  AuthHero,
-  AuthCard,
-  AuthInput,
-  AuthCheckbox,
-  AuthButton,
-  AuthFooter,
-} from '../../components/auth';
+import { AuthLayout, AuthCard, AuthInput, AuthCheckbox, AuthButton } from '../../components/auth';
 
 interface RegisterFormValues {
   name: string;
@@ -77,54 +70,39 @@ export default function RegisterPage() {
     });
 
     if (result.success) {
-      window.location.href = '/';
+      window.location.href = DASHBOARD_PATH;
     } else {
       setServerError(result.message || 'Registration failed. Please check your details.');
     }
   };
 
   return (
-    <div className="auth-split-page">
-      {/* Background glow ambiance */}
-      <div className="auth-split-backdrop" aria-hidden="true">
-        <div className="auth-glow auth-glow-emerald" />
-        <div className="auth-glow auth-glow-blue" />
-        <div className="auth-glow auth-glow-amber" />
-      </div>
-
-      {/* Top Navbar */}
-      <AuthTopbar
-        actionText="Already have an account?"
-        actionLinkText="Sign in"
-        actionHref="/login"
-      />
-
-      {/* Main Split Layout */}
-      <main className="auth-split-body">
-        {/* Left Presentation Hero */}
-        <AuthHero
-          eyebrow="Built For Cricket Captains & Clubs"
-          title={
-            <>
-              Take command of <br />
-              your cricket squad.
-            </>
-          }
-          description="Register your team in seconds: manage your 11-player rosters, track match fees per player, control tournament budgets, and generate transparent financial ledgers."
-          badges={[
-            { icon: <Trophy size={13} color="#64748b" />, text: 'New Club Workspace Setup' },
-            { icon: <Users size={13} color="#94a3b8" />, text: 'Player Rosters & Ledgers' },
-          ]}
-          bottomText="Zero spreadsheets. 100% financial clarity."
-        />
-
+    <AuthLayout
+      topbar={{ actionText: 'Already have an account?', actionLinkText: 'Sign in', actionHref: '/login' }}
+      hero={{
+        eyebrow: 'Set up your club in a minute',
+        title: (
+          <>
+            Take command of <br />
+            your cricket squad.
+          </>
+        ),
+        description:
+          'Add your players, set match fees and track every tournament budget, with a clear ledger for each player.',
+        badges: [
+          { icon: <Users size={13} />, text: 'Squad roster' },
+          { icon: <Wallet size={13} />, text: 'Fee tracking' },
+          { icon: <Trophy size={13} />, text: 'Tournament budgets' },
+        ],
+      }}
+    >
         {/* Right Form Card */}
         <AuthCard
           title="Create your account."
           subtitle="Set up your captain profile and start managing your cricket team."
           error={serverError}
           footerPrompt={
-            <div className="auth-switch-prompt" style={{ marginTop: '10px' }}>
+            <div className="auth-switch-prompt">
               <span>Already have an account?</span>
               <Link href="/login" className="auth-switch-link">
                 Sign in
@@ -221,10 +199,6 @@ export default function RegisterPage() {
             </AuthButton>
           </form>
         </AuthCard>
-      </main>
-
-      {/* Bottom Legal Footer */}
-      <AuthFooter />
-    </div>
+    </AuthLayout>
   );
 }

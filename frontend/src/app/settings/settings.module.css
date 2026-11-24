@@ -140,3 +140,55 @@
 
 .notice { border-color: #fcd34d; background: #fffbeb; }
 .warnText { color: #b45309; font-weight: 600; }
+
+/* Login screen: miniature previews of the sign-in photo panel (same crop and shading as the real page) */
+.photoPreviews {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 16px;
+  align-items: end;
+  margin-top: 16px;
+}
+.photoFigure { margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.photoFrame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #0c0e14;
+  isolation: isolate;
+}
+.photoDesktop { aspect-ratio: 4 / 5; }
+.photoPhone { aspect-ratio: 16 / 9; }
+.photoImg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 42% 40%;
+  z-index: -2;
+}
+.photoShade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(0deg, rgba(8, 10, 16, 0.92) 0%, rgba(8, 10, 16, 0.5) 40%, rgba(8, 10, 16, 0) 70%);
+}
+.photoText {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 12px;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.photoCaption { font-size: 12px; color: var(--text-muted); }
+.photoWarn { margin: 12px 0 0; font-size: 13px; color: #b45309; }
+
+@media (max-width: 640px) {
+  .photoPreviews { grid-template-columns: 1fr; }
+  .photoDesktop { aspect-ratio: 4 / 3; }
+}

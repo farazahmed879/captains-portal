@@ -18,17 +18,23 @@ import { useIsMobile } from '../../lib/useMediaQuery';
 import { UserRole, APP_INFO, PASSWORD_MIN_LENGTH, getUserRoleLabel, isPlaceholderEmail, isPlayerRole } from '../../constants';
 import styles from './settings.module.css';
 import { BackupsSection } from './BackupsSection';
+import { LoginScreenSection } from './LoginScreenSection';
 
 const SECTIONS = [
   { id: 'profile', label: 'Profile', hint: 'Your details and cricket record' },
   { id: 'security', label: 'Security', hint: 'Password and sign out' },
   { id: 'preferences', label: 'Preferences', hint: 'Notifications, dock, app install' },
   { id: 'account', label: 'Account', hint: 'Role and linked player' },
+  // Changes the sign-in page for everyone: admins and the super admin (the API agrees).
+  { id: 'login-screen', label: 'Login screen', hint: 'Photo on the sign-in page', access: 'admin' },
   // The whole database is in a backup, so only the super admin sees this section (the API agrees).
-  { id: 'backups', label: 'Backups', hint: 'Weekly backup, email & Drive', ownerOnly: true },
+  { id: 'backups', label: 'Backups', hint: 'Weekly backup, email & Drive', access: 'owner' },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]['id'];
-const isOwnerOnly = (s: (typeof SECTIONS)[number]) => 'ownerOnly' in s && s.ownerOnly;
+const ADMIN_ROLES: string[] = [UserRole.SUPER_ADMIN, UserRole.ADMIN];
+const canSee = (s: (typeof SECTIONS)[number], role?: string) =>
+  !('access' in s) ||
+  (s.access === 'owner' ? role === UserRole.SUPER_ADMIN : ADMIN_ROLES.includes(role || ''));
 
 /** What the phone-notification switch says for each state of this device. */
 const PUSH_STATE_TEXT: Record<string, string> = {
@@ -72,7 +78,7 @@ export default function SettingsPage() {
     );
   }
 
-  const sections = SECTIONS.filter((s) => !isOwnerOnly(s) || user.role === UserRole.SUPER_ADMIN);
+  const sections = SECTIONS.filter((s) => canSee(s, user.role));
   const current = sections.find((s) => s.id === section) || sections[0];
 
   return (
@@ -105,6 +111,7 @@ export default function SettingsPage() {
             {current.id === 'security' && <SecuritySection onLogout={logout} refreshUser={refreshUser} />}
             {current.id === 'preferences' && <PreferencesSection />}
             {current.id === 'account' && <AccountSection user={user} linked={linked} />}
+            {current.id === 'login-screen' && <LoginScreenSection />}
             {current.id === 'backups' && <BackupsSection />}
           </div>
         </div>

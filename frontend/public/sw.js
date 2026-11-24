@@ -52,7 +52,7 @@ self.addEventListener('push', (event) => {
       icon: '/images/icon-192.png',
       badge: '/images/icon-192.png',
       tag: data.tag,
-      data: { url: data.url || '/' },
+      data: { url: data.url || '/dashboard' },
     })
   );
 });
@@ -60,7 +60,7 @@ self.addEventListener('push', (event) => {
 // Tapping a notification focuses an open app window on that page, or opens one.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = new URL(event.notification.data?.url || '/', self.location.origin).href;
+  const url = new URL(event.notification.data?.url || '/dashboard', self.location.origin).href;
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
       for (const win of wins) {

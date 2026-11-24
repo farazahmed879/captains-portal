@@ -1,0 +1,14 @@
+# Never send secrets or local data into the image (pass env at run time instead)
+.env
+.env.*
+!.env.example
+backups
+
+node_modules
+dist
+*.log
+*.tsbuildinfo
+zz_*
+.git
+Dockerfile
+.dockerignore

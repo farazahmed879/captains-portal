@@ -4,11 +4,14 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { fetchApi } from './api';
 
-const PUBLIC_PATHS = ['/login', '/register'];
+/** Pages anyone can open without signing in: the home page, sign-in and register. */
+const PUBLIC_PATHS = ['/', '/login', '/register'];
+/** The signed-in staff start page (the home page `/` is the public website). */
+export const DASHBOARD_PATH = '/dashboard';
 
 /** Where a user lands after signing in: players go straight to their own ledger. */
 export const homePathFor = (user?: { role?: string; playerId?: string } | null) =>
-  user?.role === 'player' && user.playerId ? `/players/${user.playerId}` : '/';
+  user?.role === 'player' && user.playerId ? `/players/${user.playerId}` : DASHBOARD_PATH;
 
 export interface UserSession {
   id: string;

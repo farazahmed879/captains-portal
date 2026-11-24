@@ -1,0 +1,34 @@
+# Captains Portal: API + web app.
+#   docker compose up --build -d      then open http://localhost:3000
+# The database is MongoDB Atlas (MONGODB_URI in backend/.env); it is not run here.
+
+services:
+  backend:
+    build: ./backend
+    image: captains-portal-api
+    env_file: ./backend/.env
+    environment:
+      PORT: "5000"
+    ports:
+      - "5000:5000"
+    volumes:
+      - backups:/app/backups # weekly backup files survive rebuilds
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # The address users' browsers use to reach the API (baked in at build time).
+        # For a server, set PUBLIC_API_URL, e.g. PUBLIC_API_URL=https://api.example.com/api
+        NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:5000/api}
+    image: captains-portal-web
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  backups:

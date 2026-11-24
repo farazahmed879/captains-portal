@@ -1,4 +1,4 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
 
 export async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
@@ -55,4 +55,19 @@ export async function downloadFile(endpoint: string, fallbackName: string): Prom
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+}
+
+/** Sends a file as the raw request body (e.g. an image), with the sign-in token. Returns the JSON reply. */
+export async function uploadFile<T>(endpoint: string, file: Blob, method: 'PUT' | 'POST' = 'PUT'): Promise<T> {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+  const res = await fetch(`${API_BASE_URL}${endpoint}`, {
+    method,
+    headers: {
+      'Content-Type': file.type || 'application/octet-stream',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: file,
+    cache: 'no-store',
+  });
+  return res.json();
 }

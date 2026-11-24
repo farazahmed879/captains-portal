@@ -5,3 +5,4 @@ export * from './AuthCard';
 export * from './AuthHero';
 export * from './AuthTopbar';
 export * from './AuthFooter';
+export * from './AuthLayout';

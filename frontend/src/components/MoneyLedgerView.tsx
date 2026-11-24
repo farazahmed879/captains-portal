@@ -108,7 +108,7 @@ export const MoneyLedgerView: React.FC<{ kind: MoneyLedgerKind }> = ({ kind }) =
 
       <div className="content-body">
         <div style={{ marginBottom: '16px' }}>
-          <BackButton href="/" label="Back to Dashboard" />
+          <BackButton href="/dashboard" label="Back to Dashboard" />
         </div>
 
         {/* Total + category breakdown */}

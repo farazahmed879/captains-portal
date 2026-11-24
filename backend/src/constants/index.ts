@@ -41,6 +41,12 @@ export const DASHBOARD_CHARTS = {
   TOURNAMENTS: 6,
 } as const;
 
+/** Admin-uploaded images (login screen photo). The browser shrinks photos before upload; this is the hard cap. */
+export const APPEARANCE = {
+  LOGIN_IMAGE_KEY: 'login-image',
+  MAX_IMAGE_BYTES: 4 * 1024 * 1024,
+} as const;
+
 export const SYSTEM_DEFAULTS = {
   CITY: 'Karachi',
   PRIMARY_COLOR: '#0284c7',
