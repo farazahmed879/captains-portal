@@ -1,18 +1,15 @@
 import fs from 'fs';
 import path from 'path';
-import zlib from 'zlib';
 import mongoose from 'mongoose';
 import nodemailer from 'nodemailer';
 import { getBackupConfig, BackupConfig } from '../config/backup';
 import { BackupRun, BackupTrigger, DeliveryStatus } from '../models/BackupRun';
 import { encryptBackup } from '../utils/backupCrypto';
+import { BACKUP_FORMAT as FORMAT, dumpDatabase } from '../utils/backupFormat';
 import { uploadToDrive } from '../utils/googleDrive';
 import { ApiError } from '../utils/apiError';
 
-const FORMAT = 'captains-portal-backup';
-const FORMAT_VERSION = 1;
 /** Bookkeeping collections that are not part of the club's data. */
-const SKIP_COLLECTIONS = new Set(['backupruns', 'pushsubscriptions']);
 const HISTORY_LIMIT = 20;
 /** Resend's send endpoint (HTTPS, so it works where SMTP ports are blocked). */
 const RESEND_SEND_URL = 'https://api.resend.com/emails';
@@ -42,34 +39,6 @@ const stamp = (d: Date, timeZone: string) => {
 
 export class BackupService {
   private running = false;
-
-  /** Dumps every collection (EJSON keeps ObjectIds and dates exact), gzipped. */
-  private async dumpDatabase() {
-    const db = mongoose.connection.db;
-    if (!db || mongoose.connection.readyState !== 1) throw new Error('Database is not connected.');
-    const names = (await db.listCollections({}, { nameOnly: true }).toArray())
-      .map((c) => c.name)
-      .filter((n) => !n.startsWith('system.') && !SKIP_COLLECTIONS.has(n))
-      .sort();
-
-    const collections: Record<string, unknown[]> = {};
-    const counts: Record<string, number> = {};
-    for (const name of names) {
-      const docs = await db.collection(name).find({}).toArray();
-      collections[name] = docs;
-      counts[name] = docs.length;
-    }
-    const payload = {
-      format: FORMAT,
-      version: FORMAT_VERSION,
-      createdAt: new Date(),
-      database: db.databaseName,
-      counts,
-      collections,
-    };
-    const json = mongoose.mongo.BSON.EJSON.stringify(payload, { relaxed: false });
-    return { gz: zlib.gzipSync(Buffer.from(json, 'utf8')), counts };
-  }
 
   /** Keeps only the newest `keepFiles` backup files on the server. */
   private prune(config: BackupConfig) {
@@ -137,7 +106,9 @@ export class BackupService {
     });
 
     try {
-      const { gz, counts } = await this.dumpDatabase();
+      const db = mongoose.connection.db;
+      if (!db || mongoose.connection.readyState !== 1) throw new Error('Database is not connected.');
+      const { gz, counts } = await dumpDatabase(db);
       const content = config.encryptionKey ? encryptBackup(gz, config.encryptionKey) : gz;
       const fileName = `${FORMAT}_${stamp(new Date(), config.timezone)}.json.gz${config.encryptionKey ? '.enc' : ''}`;
 

@@ -1,58 +1,125 @@
 # Deploying to a server (DigitalOcean Droplet)
 
-One small server runs everything with Docker: the API, the web app, and Caddy in front of them for
-automatic HTTPS. The database stays on MongoDB Atlas.
+One server runs everything with Docker: MongoDB, the API, the web app, and Caddy in front of them
+for automatic HTTPS. Backups are sent off the server every day, to Google Drive and by e-mail.
 
 ```
-browser ──HTTPS──▶ Caddy (:443) ──/api/*──▶ backend  (Express, :5000)
+browser ──HTTPS──▶ Caddy (:443) ──/api/*──▶ backend  (Express, :5000) ──▶ MongoDB (:27017, not public)
                                  └─ else ──▶ frontend (Next.js, :3000)
+backend ──daily backup──▶ Google Drive + e-mail (Resend)
 ```
 
 ## 1. Before you start
 - **A domain** (or subdomain) such as `portal.your-club.com`. HTTPS needs one, and phone
   notifications and "Install app" only work over HTTPS.
-- **New secrets.** The old Atlas password and `JWT_SECRET` were exposed: change the Atlas password
-  and set a new long random `JWT_SECRET` (everyone signs in again once).
-- **Resend account** (free, https://resend.com) for the backup e-mail, because Droplets block
-  SMTP ports 25/465/587. Sign up with the same address as `BACKUP_EMAIL_TO` and create an API key.
+- **A new `JWT_SECRET`**: the old one was exposed (everyone signs in again once).
+- **Resend account** (https://resend.com, free: 100 e-mails a day) for the backup e-mail. Droplets
+  block SMTP, so Gmail SMTP does not work from the server. Sign up with the address that should
+  receive the backups and create an API key.
+- **Google Drive access** for the backup uploads (done once on your own computer):
+  1. Google Cloud Console → create a project → enable **Google Drive API** → create an
+     **OAuth client ID** of type *Desktop app*. On the OAuth consent screen, set the publishing
+     status to **In production**: while it says *Testing*, Google expires the token after 7 days
+     and the Drive uploads stop.
+  2. On your computer, in `backend/`: put the client ID and secret in `backend/.env`
+     (`GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET`) and run `npm run backup:drive-token`.
+  3. Sign in with the Google account whose Drive should hold the backups. Copy the printed
+     `GOOGLE_DRIVE_REFRESH_TOKEN`. Optional: `GOOGLE_DRIVE_FOLDER_ID` = the id at the end of a Drive
+     folder's URL, to keep the backups in that folder.
 
 ## 2. Create the Droplet
 DigitalOcean → Create → Droplet:
-- Image **Ubuntu 24.04 LTS**, size **Basic, 1 GB RAM**, region **Bangalore** or **Singapore**.
-- Authentication: **SSH key**.
-- Optional: enable weekly Droplet backups.
+- Image **Ubuntu 24.04 LTS**, size **Basic, 1 GB RAM ($6)**, region **Bangalore** or **Singapore**,
+  authentication **SSH key**.
+- The whole app uses about 350 MB of memory when running. Building the web app needs more; the
+  setup script adds 2 GB of swap for that, so updates build a little slowly but fine.
 
 ## 3. Point the domain at it
 At your domain registrar, add an **A record**: `portal` (or `@`) → the Droplet's IP address.
 
-## 4. Allow the server in MongoDB Atlas
-Atlas → Network Access → Add IP Address → the Droplet's IP.
-
-## 5. Set up the server (once)
+## 4. Set up the server (once)
 ```bash
 ssh root@YOUR_SERVER_IP
 git clone https://github.com/farazahmed879/captains-portal.git /opt/captains-portal
 cd /opt/captains-portal
 bash deploy/setup-server.sh
 ```
-For a private repo, use a GitHub deploy key or a personal access token to clone.
 
-## 6. Configuration files (never commit these)
+## 5. Configuration files (never commit these)
 ```bash
-cp deploy/.env.example deploy/.env       # DOMAIN and ACME_EMAIL
-cp backend/.env.example backend/.env     # database, JWT, backups, push keys
+cp deploy/.env.example deploy/.env       # domain, database login, backup folder
+cp backend/.env.example backend/.env     # JWT, backups, push keys
+openssl rand -hex 24                     # use this as MONGO_PASSWORD in deploy/.env
 nano deploy/.env
 nano backend/.env
 ```
-In `backend/.env`, keep `BACKUP_ENCRYPTION_KEY` and the `VAPID_*` keys **the same as before**
-(otherwise old backups can't be opened and every phone must turn notifications on again),
-and set `RESEND_API_KEY`.
+In `backend/.env`:
+- Leave `MONGODB_URI` and `DATABASE_URL` empty: the server's own database is set from `deploy/.env`.
+- Keep `BACKUP_ENCRYPTION_KEY` and the `VAPID_*` keys **the same as before** (otherwise old backups
+  can't be opened and every phone must turn notifications on again).
+- Backups every day, off the server:
+  ```
+  BACKUP_CRON=0 2 * * *          # every day at 02:00 (Pakistan time)
+  BACKUP_KEEP_FILES=3            # only the last 3 stay on the server
+  BACKUP_EMAIL_TO=you@gmail.com  # same address you signed up to Resend with
+  RESEND_API_KEY=re_...
+  GOOGLE_DRIVE_CLIENT_ID=...
+  GOOGLE_DRIVE_CLIENT_SECRET=...
+  GOOGLE_DRIVE_REFRESH_TOKEN=...
+  GOOGLE_DRIVE_FOLDER_ID=...     # optional
+  ```
 
-## 7. Deploy
+## 6. Start
 ```bash
 bash deploy/deploy.sh
 ```
 The first build takes several minutes. Then open `https://YOUR_DOMAIN`.
+
+## 7. Bring over the data from MongoDB Atlas (once)
+In Atlas → Network Access, temporarily allow the Droplet's IP, then:
+```bash
+bash deploy/import-from-atlas.sh 'mongodb+srv://USER:<YOUR_PASSWORD>@cluster0.xxxxx.mongodb.net/captains_portal'
+```
+Open `https://YOUR_DOMAIN`, sign in and check your data. Then remove the IP from Atlas; once you
+are sure everything is there, you can delete the Atlas cluster.
+
+## 8. Check the backups
+As super admin: **Settings → Backups → Back up now**. The row should show *Sent* for both e-mail
+and Google Drive, the e-mail should arrive with the encrypted file attached, and the file should
+appear in Drive. After that it runs by itself every day; if a scheduled backup fails you get an
+e-mail saying so.
+
+## Backups
+| Copy | Where | When | Kept |
+|---|---|---|---|
+| **App backup (encrypted)** | **Google Drive + e-mail** | every day 02:00 | Drive/e-mail: until you delete them |
+| App backup (encrypted) | server `/var/backups/captains-portal/app` | same | last 3 |
+| Database dump (`mongodump`) | server `/var/backups/captains-portal/mongodump` | every night 03:00 | 3 days |
+
+The off-server copies (Drive, e-mail) are what protect you if the server is lost. The server
+copies are only for a quick undo:
+```bash
+bash deploy/db-backup.sh                       # dump now
+ls -lt /var/backups/captains-portal/mongodump   # list dumps
+bash deploy/db-restore.sh <dump file>           # restore (takes a safety dump first)
+```
+### Restoring an app backup (from Google Drive or the e-mail)
+Copy the `.json.gz.enc` file to the server, then restore it:
+```bash
+scp captains-portal-backup_2026-01-31_0200.json.gz.enc root@YOUR_SERVER_IP:/root/
+bash deploy/app-restore.sh /root/captains-portal-backup_2026-01-31_0200.json.gz.enc
+```
+It lists what will change, asks for `yes`, saves the current data first
+(`/var/backups/captains-portal/app/before-restore_*`), restores, and restarts the API.
+It needs the same `BACKUP_ENCRYPTION_KEY` as when the backup was made, so **keep that key safe
+outside the server too** (e.g. in your password manager): without it the backups can't be opened.
+
+If the server itself is lost: create a new one with steps 2–6 above (same `BACKUP_ENCRYPTION_KEY`),
+then restore the latest backup from Drive with `app-restore.sh`. No Atlas import needed.
+
+On your own computer you can also restore into any MongoDB with
+`npm run backup:restore -- <file> --uri <mongodb-uri>`, or just read a backup with
+`npm run backup:decrypt -- <file>`.
 
 ## Updating later
 Push your changes to GitHub, then on the server:
@@ -63,8 +130,7 @@ cd /opt/captains-portal && bash deploy/deploy.sh
 ## Useful commands (run in `deploy/`)
 ```bash
 docker compose -f docker-compose.prod.yml ps                 # status
-docker compose -f docker-compose.prod.yml logs -f backend    # API logs
+docker compose -f docker-compose.prod.yml logs -f backend    # API logs (backup results too)
 docker compose -f docker-compose.prod.yml restart backend    # restart the API
 ```
-Weekly backup files live in the `captains-portal_backups` Docker volume. Never run
-`docker compose down -v`: `-v` deletes the backups and the HTTPS certificates.
+Never run `docker compose down -v`: `-v` deletes the **database** and the HTTPS certificates.

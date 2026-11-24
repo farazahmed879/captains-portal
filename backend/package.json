@@ -9,6 +9,7 @@
     "start": "node dist/server.js",
     "seed": "tsx src/seed.ts",
     "backup:decrypt": "tsx scripts/backup-decrypt.ts",
+    "backup:restore": "tsx src/scripts/backupRestore.ts",
     "backup:drive-token": "tsx scripts/google-drive-token.ts",
     "prisma:generate": "prisma generate",
     "postinstall": "prisma generate"

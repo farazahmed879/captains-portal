@@ -1,13 +1,46 @@
-# Production on one server (e.g. a DigitalOcean Droplet), behind Caddy with automatic HTTPS.
-#   cd deploy && docker compose -f docker-compose.prod.yml up -d --build
-# Needs deploy/.env (DOMAIN, ACME_EMAIL) and backend/.env. See deploy/README.md.
+# Production on one server (e.g. a DigitalOcean Droplet): MongoDB, API, web app and Caddy (HTTPS).
+#   bash deploy/deploy.sh          (wraps: docker compose -f docker-compose.prod.yml up -d --build)
+# Needs deploy/.env (domain, database login, backup folder) and backend/.env. See deploy/README.md.
 #
 # Only Caddy is reachable from the internet (ports 80/443). It sends /api/* to the backend and
-# everything else to the web app, so the site and its API share one address (no CORS, one certificate).
+# everything else to the web app. MongoDB has no published port: only the backend can reach it.
 
 name: captains-portal
 
 services:
+  mongo:
+    image: mongo:8.0
+    # Single-node replica set: Prisma needs one for its writes. A replica set with a login also
+    # needs a shared key file, generated here once and kept in the mongo_config volume.
+    entrypoint:
+      - bash
+      - -c
+      - |
+        set -e
+        KEY=/data/configdb/replica.key
+        if [ ! -s "$$KEY" ]; then head -c 600 /dev/urandom | base64 | tr -d '\n' | head -c 756 > "$$KEY"; fi
+        chmod 400 "$$KEY"; chown mongodb:mongodb "$$KEY"
+        exec docker-entrypoint.sh mongod --replSet rs0 --bind_ip_all --keyFile "$$KEY" --wiredTigerCacheSizeGB 0.25
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:?Set MONGO_USER in deploy/.env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?Set MONGO_PASSWORD in deploy/.env}
+    volumes:
+      - mongo_data:/data/db
+      - mongo_config:/data/configdb
+    # Starts the replica set on first boot, then reports healthy once this node accepts writes.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet -u "$$MONGO_INITDB_ROOT_USERNAME" -p "$$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin
+          --eval "try { rs.status() } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }) }; print(db.hello().isWritablePrimary)"
+          | grep -q true
+      interval: 10s
+      timeout: 10s
+      start_period: 30s
+      retries: 12
+    restart: unless-stopped
+
   backend:
     build: ../backend
     image: captains-portal-api
@@ -15,8 +48,15 @@ services:
     environment:
       PORT: "5000"
       NODE_ENV: production
+      # The database on this server (these override any MONGODB_URI / DATABASE_URL in backend/.env).
+      MONGODB_URI: mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongo:27017/captains_portal?authSource=admin&replicaSet=rs0
+      DATABASE_URL: mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongo:27017/captains_portal?authSource=admin&replicaSet=rs0
     volumes:
-      - backups:/app/backups # weekly backup files survive rebuilds and restarts
+      # The app's weekly encrypted backups, kept in a folder on the server.
+      - ${BACKUP_HOST_DIR:-/var/backups/captains-portal}/app:/app/backups
+    depends_on:
+      mongo:
+        condition: service_healthy
     restart: unless-stopped
 
   frontend:
@@ -42,7 +82,7 @@ services:
       ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in deploy/.env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data # HTTPS certificates: keep, or Let's Encrypt rate limits may bite on rebuilds
+      - caddy_data:/data # HTTPS certificates
       - caddy_config:/config
     depends_on:
       - frontend
@@ -50,6 +90,7 @@ services:
     restart: unless-stopped
 
 volumes:
-  backups:
+  mongo_data: # the database itself: never delete
+  mongo_config:
   caddy_data:
   caddy_config:

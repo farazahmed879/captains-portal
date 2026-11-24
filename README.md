@@ -80,5 +80,5 @@ docker compose up --build -d
 - Stop: `docker compose down` (add `-v` only if you also want to delete the backups volume).
 
 ### 5. Deploy to a server
-A single DigitalOcean Droplet with automatic HTTPS (Caddy): see [deploy/README.md](deploy/README.md).
+A single DigitalOcean Droplet running MongoDB, the API and the web app, with automatic HTTPS (Caddy) and backups on the server: see [deploy/README.md](deploy/README.md).
 "# captains-portal" 

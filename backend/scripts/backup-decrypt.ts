@@ -8,9 +8,7 @@
 import dotenv from 'dotenv';
 dotenv.config();
 import fs from 'fs';
-import zlib from 'zlib';
-import mongoose from 'mongoose';
-import { decryptBackup, isEncryptedBackup } from '../src/utils/backupCrypto';
+import { readBackup } from '../src/utils/backupFormat';
 
 const [input, output] = process.argv.slice(2);
 if (!input) {
@@ -19,22 +17,12 @@ if (!input) {
 }
 
 try {
-  let data = fs.readFileSync(input);
-  if (isEncryptedBackup(data)) {
-    const key = process.env.BACKUP_ENCRYPTION_KEY;
-    if (!key) throw new Error('This backup is encrypted: set BACKUP_ENCRYPTION_KEY.');
-    data = decryptBackup(data, key);
-  }
-  const json = zlib.gunzipSync(data).toString('utf8');
-  // Canonical EJSON (numbers, ids and dates are typed objects): parse it with the EJSON reader.
-  const parsed: any = mongoose.mongo.BSON.EJSON.parse(json);
-  if (parsed.format !== 'captains-portal-backup') throw new Error('Not a Captains Portal backup.');
-
+  const { payload, json } = readBackup(fs.readFileSync(input), process.env.BACKUP_ENCRYPTION_KEY);
   const out = output || input.replace(/\.json\.gz(\.enc)?$/, '') + '.json';
   fs.writeFileSync(out, json);
   console.log(`Wrote ${out}`);
-  console.log(`Database "${parsed.database}" (backup format v${parsed.version})`);
-  for (const [name, count] of Object.entries(parsed.counts)) console.log(`  ${name}: ${count}`);
+  console.log(`Database "${payload.database}" (backup format v${payload.version})`);
+  for (const [name, count] of Object.entries(payload.counts)) console.log(`  ${name}: ${count}`);
 } catch (err: any) {
   console.error(err?.message || err);
   process.exit(1);
