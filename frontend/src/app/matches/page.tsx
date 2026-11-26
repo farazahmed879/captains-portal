@@ -49,6 +49,7 @@ export default function MatchesPage() {
   const queryClient = useQueryClient();
   const [selectedTournamentFilter, setSelectedTournamentFilter] = useState<string>('');
   const [resultFilter, setResultFilter] = useState<string>('');
+  const [reimbursementFilter, setReimbursementFilter] = useState<'' | 'reimbursed' | 'not_reimbursed'>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [preferredView, setViewMode] = useState<'table' | 'grid'>('table');
   // Phones always show the list; the List/Grid switch is hidden there (globals.css).
@@ -238,7 +239,14 @@ export default function MatchesPage() {
     const oppMatch = (m.opponentTeam || '').toLowerCase().includes(q);
     const tourMatch = (m.tournamentId?.name || '').toLowerCase().includes(q);
     const resMatch = !resultFilter || (m.result || '').toLowerCase() === resultFilter.toLowerCase();
-    return (venueMatch || oppMatch || tourMatch) && resMatch;
+    // Reimbursed = the match cost was deducted from the tournament entry fee.
+    const isReimbursed = Boolean(m.isReimbursed) && (m.reimbursedAmount || 0) > 0;
+    const reimbMatch =
+      !reimbursementFilter ||
+      (reimbursementFilter === 'reimbursed'
+        ? isReimbursed
+        : !isReimbursed && Boolean(m.tournamentId) && (m.totalMatchExpense || 0) > 0);
+    return (venueMatch || oppMatch || tourMatch) && resMatch && reimbMatch;
   });
 
   const totalPages = Math.ceil(filteredMatches.length / pageSize) || 1;
@@ -265,7 +273,7 @@ export default function MatchesPage() {
       />
 
       <div className="content-body">
-        {/* Filter Bar: Search, Tournament Filter, Result Filter, View Switcher, Add Match */}
+        {/* Filter Bar: Search, Tournament, Result and Reimbursement Filters, View Switcher, Add Match */}
         <ListToolbar
           search={{
             placeholder: 'Search venue or opponent...',
@@ -294,6 +302,18 @@ export default function MatchesPage() {
                 setCurrentPage(1);
               },
               options: withAllOption('All Results', MATCH_RESULT_OPTIONS),
+            },
+            {
+              value: reimbursementFilter,
+              onChange: (value) => {
+                setReimbursementFilter(value as typeof reimbursementFilter);
+                setCurrentPage(1);
+              },
+              options: [
+                { value: '', label: 'All Match Costs' },
+                { value: 'reimbursed', label: 'Reimbursed' },
+                { value: 'not_reimbursed', label: 'Not Reimbursed' },
+              ],
             },
           ]}
           view={{ value: viewMode, onChange: setViewMode }}

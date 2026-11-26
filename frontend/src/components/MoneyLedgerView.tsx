@@ -13,7 +13,7 @@ import { BackButton } from './BackButton';
 import type { MoneyLedgerItem } from '../types';
 import { getMoneyLedgerColumns } from '../columns/moneyLedgerColumns';
 
-export type MoneyLedgerKind = 'invested' | 'returns' | 'pnl';
+export type MoneyLedgerKind = 'invested' | 'returns' | 'pnl' | 'prizes';
 
 interface LedgerResponse {
   success: boolean;
@@ -35,6 +35,11 @@ const COPY: Record<MoneyLedgerKind, { title: string; subtitle: string; empty: st
     title: 'Total Returns',
     subtitle: 'Every amount received: sponsorships, prizes and squad fees, less refunds to players.',
     empty: 'No returns recorded yet.',
+  },
+  prizes: {
+    title: 'Winning Prizes',
+    subtitle: 'Prize money won, by tournament: tournament winning prizes, match prizes and man of the match.',
+    empty: 'No prize money recorded yet.',
   },
   pnl: {
     title: 'Profit & Loss',

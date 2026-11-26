@@ -1,8 +1,9 @@
 import { playerRepository, userRepository } from '../repositories';
 import { User as UserModel } from '../models/User';
 import { ApiError } from '../utils/apiError';
-import { AUTH_CONSTANTS, MESSAGES } from '../constants';
+import { MESSAGES } from '../constants';
 import { UserRole } from '../enums';
+import { assertAcceptablePassword } from '../utils/passwordPolicy';
 import { Notification } from '../models/Notification';
 import { PushSubscription } from '../models/PushSubscription';
 
@@ -49,9 +50,7 @@ export class PlayerLoginService {
 
   /** Turns sign-in on (or resets the password). The player must set their own password next time. */
   async enable(tenantId: string, playerId: string, password?: string) {
-    if (!password || password.length < AUTH_CONSTANTS.PASSWORD_MIN_LENGTH) {
-      throw ApiError.badRequest(`Password must be at least ${AUTH_CONSTANTS.PASSWORD_MIN_LENGTH} characters.`);
-    }
+    assertAcceptablePassword(password);
     const player = await this.findPlayer(tenantId, playerId);
     const phone = (player.phone || '').trim();
     if (!phone) {

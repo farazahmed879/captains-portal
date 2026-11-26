@@ -6,6 +6,7 @@ import {
   Trash2,
   AlertCircle,
 } from '../icons';
+import { Eye, EyeOff } from 'lucide-react';
 import { Button } from './Button';
 import { fetchApi } from '../../lib/api';
 
@@ -38,6 +39,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
 }) => {
   const [deleteWord, setDeleteWord] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [verifying, setVerifying] = useState(false);
 
@@ -49,6 +51,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
     if (isOpen) {
       setDeleteWord('');
       setPassword('');
+      setShowPassword(false);
       setError('');
       setVerifying(false);
     }
@@ -257,18 +260,32 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
                   >
                     <span>Enter your password</span>
                   </label>
-                  <input
-                    type="password"
-                    className="form-input"
-                    placeholder="Enter account password..."
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      if (error) setError('');
-                    }}
-                    disabled={isBusy}
-                    style={{ margin: 0, fontSize: '13px' }}
-                  />
+                  <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      className="form-input"
+                      placeholder="Enter account password..."
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        if (error) setError('');
+                      }}
+                      disabled={isBusy}
+                      style={{ margin: 0, fontSize: '13px', paddingRight: '42px' }}
+                    />
+                    <button
+                      type="button"
+                      className="input-eye-btn"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      aria-pressed={showPassword}
+                      title={showPassword ? 'Hide password' : 'Show password'}
+                      disabled={isBusy}
+                    >
+                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
                 </div>
 
                 {error && (

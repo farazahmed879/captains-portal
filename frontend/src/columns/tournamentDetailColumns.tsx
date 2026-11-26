@@ -4,9 +4,9 @@ import {
 import { Badge, Button } from '../components/ui';
 import { getMatchResultVariant } from '../constants/badgeVariants';
 import { formatDate, formatNumber } from '../lib/format';
-import Link from 'next/link';
 import type { Column } from '../components/ui/DataTable';
 import { cellMain, cellNum, cellOneLine, cellSub } from './cellStyles';
+import { MatchCostCell } from './MatchCostCell';
 
 const oneLine = { ...cellOneLine, maxWidth: '180px' };
 import type { Expense, Match } from '../types';
@@ -15,9 +15,10 @@ import type { Expense, Match } from '../types';
 export interface TournamentMatchColumnsDeps {
   handleOpenMatchExpense: (match: any) => void;
   handleOpenMatchFees: (match: any) => void;
+  handleEditMatch: (match: any) => void;
 }
 
-export const getTournamentMatchColumns = ({ handleOpenMatchExpense, handleOpenMatchFees }: TournamentMatchColumnsDeps): Column<Match>[] => [
+export const getTournamentMatchColumns = ({ handleOpenMatchExpense, handleOpenMatchFees, handleEditMatch }: TournamentMatchColumnsDeps): Column<Match>[] => [
     {
       header: 'Match',
       render: (m: any) => (
@@ -43,9 +44,7 @@ export const getTournamentMatchColumns = ({ handleOpenMatchExpense, handleOpenMa
     {
       header: 'Ground Cost',
       align: 'right',
-      render: (m: any) => (
-        <span style={{ ...cellMain, ...cellNum }}>Rs. {formatNumber(m.totalMatchExpense || 0)}</span>
-      ),
+      render: (m: any) => <MatchCostCell match={m} />,
     },
     {
       header: 'Squad Fees',
@@ -117,7 +116,7 @@ export const getTournamentMatchColumns = ({ handleOpenMatchExpense, handleOpenMa
                 handleOpenMatchExpense(m);
               }}
               title="Record / Edit Match & Ground Fee Paid to Organizer"
-              style={{ height: '28px', padding: '0 8px', fontSize: '11.5px', whiteSpace: 'nowrap' }}
+              style={{ height: '28px', padding: '0 8px', fontSize: '11.5px', whiteSpace: 'nowrap', flexShrink: 0 }}
             >
               <span>Match Fee</span>
             </Button>
@@ -128,20 +127,23 @@ export const getTournamentMatchColumns = ({ handleOpenMatchExpense, handleOpenMa
                 e.stopPropagation();
                 handleOpenMatchFees(m);
               }}
-              title="Manage player fee collection, record payments & clear dues"
-              style={{ height: '28px', padding: '0 8px', fontSize: '11.5px', whiteSpace: 'nowrap' }}
+              title={pending > 0 ? `Rs. ${formatNumber(pending)} still due from players` : 'Manage player fee collection'}
+              style={{ height: '28px', padding: '0 8px', fontSize: '11.5px', whiteSpace: 'nowrap', flexShrink: 0 }}
             >
               <span>Player Fee</span>
             </Button>
-            <Link href={`/matches/${m._id}`} passHref legacyBehavior>
-              <Button
-                variant="secondary"
-                size="sm"
-                style={{ height: '28px', padding: '0 8px', fontSize: '11.5px' }}
-              >
-                Profile
-              </Button>
-            </Link>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleEditMatch(m);
+              }}
+              title="Edit match details and result"
+              style={{ height: '28px', padding: '0 8px', fontSize: '11.5px', flexShrink: 0 }}
+            >
+              Edit
+            </Button>
           </div>
         );
       },

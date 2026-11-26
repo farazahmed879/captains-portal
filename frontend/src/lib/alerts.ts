@@ -43,9 +43,14 @@ const getToastMixin = () => {
       showConfirmButton: false,
       timer: 3200,
       timerProgressBar: true,
+      showCloseButton: true,
+      closeButtonHtml:
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+      closeButtonAriaLabel: 'Dismiss notification',
       customClass: {
         popup: 'cp-toast-popup',
         title: 'cp-toast-title',
+        closeButton: 'cp-toast-close',
       },
       didOpen: (toast) => {
         toast.addEventListener('mouseenter', Swal.stopTimer);

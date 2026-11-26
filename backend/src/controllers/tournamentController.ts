@@ -9,6 +9,7 @@ import { Team } from '../models/Team';
 import { findInvalidTenantRef, stripProtectedFields } from '../utils/tenantGuard';
 import { MatchResult, SponsorTxType, PaymentStatus } from '../enums';
 import { asyncHandler } from '../utils/asyncHandler';
+import { entryFeeCredit } from '../utils/entryFeeCredit';
 
 export const getTournaments = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { teamId, status } = req.query;
@@ -65,9 +66,12 @@ export const getTournaments = asyncHandler(async (req: AuthRequest, res: Respons
       // The entry fee is the target the organizer balance is tracked against: everything
       // paid (advance + all ground/match costs + extra payments) and prizes reduce it,
       // not only ground costs marked "Reimbursed in Entry Fee".
+      // A match's reimbursed amount counts when it is larger than its cost (see entryFeeCredit).
+      const entryFeeCredited =
+        advancePayment + matches.reduce((acc, m) => acc + entryFeeCredit(m), 0) + tournamentExpensesSum;
       const entryFeeBalance = Math.max(
         0,
-        entryFee - totalPaid - actualWinningPrizeWon - matchPrizeWon
+        entryFee - entryFeeCredited - actualWinningPrizeWon - matchPrizeWon
       );
       const netPnl = totalReturns - totalPaid;
 

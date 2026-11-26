@@ -41,9 +41,18 @@ export function computeTournamentTotals(data: TournamentDetailResponse): Tournam
   );
   const totalPrizeWon = tournamentPrizeWon + matchMomPrizeWon;
 
-  // Still owed to the organizer: entry fee minus everything paid (advance + all ground/match
-  // costs + extra payments) and prizes. Must match the tournaments list (tournamentController).
-  const remainingEntryFeeBalance = Math.max(0, entryFee - totalPaid - totalPrizeWon);
+  // Still owed to the organizer: entry fee minus everything paid (advance + each match's cost, or
+  // its reimbursed amount when larger, + extra payments) and prizes. Must match the tournaments
+  // list (tournamentController) and the dashboard (backend utils/entryFeeCredit).
+  const entryFeeCredited =
+    advancePayment +
+    matches.reduce(
+      (sum: number, m: any) =>
+        sum + Math.max(m.totalMatchExpense || 0, m.isReimbursed ? m.reimbursedAmount || 0 : 0),
+      0
+    ) +
+    totalExtraPayments;
+  const remainingEntryFeeBalance = Math.max(0, entryFee - entryFeeCredited - totalPrizeWon);
 
   const totalReturns = totalPrizeWon + sponsorFunds + totalFeesCollected;
   const netRoi = totalReturns - totalPaid;

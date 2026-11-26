@@ -2,6 +2,7 @@ import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import { Dock } from '../components/Dock';
 import { MobileTabBar } from '../components/MobileTabBar';
+import { TooltipLayer } from '../components/ui/TooltipLayer';
 import { AuthProvider } from '../lib/auth';
 import { QueryProvider } from '../lib/QueryProvider';
 import { APP_INFO, ASSETS, PWA } from '../constants';
@@ -40,6 +41,7 @@ export default function RootLayout({
               <Dock />
               <MobileTabBar />
             </div>
+            <TooltipLayer />
           </AuthProvider>
         </QueryProvider>
       </body>

@@ -1,4 +1,5 @@
-import React, { forwardRef } from 'react';
+import React, { forwardRef, useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { DatePicker } from './DatePicker';
 
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
@@ -11,6 +12,10 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
   ({ label, error, helperText, icon, iconRight, className = '', id, style, ...props }, ref) => {
+    // Password fields get a show/hide (eye) button. Declared before any early return (rules of hooks).
+    const [showPassword, setShowPassword] = useState(false);
+    const isPassword = props.type === 'password';
+
     if (props.type === 'date') {
       return (
         <DatePicker
@@ -69,7 +74,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             className={`form-input ${className}`.trim()}
             style={{
               paddingLeft: icon ? '36px' : '12px',
-              paddingRight: iconRight ? '36px' : '12px',
+              paddingRight: isPassword ? '42px' : iconRight ? '36px' : '12px',
               borderColor: error ? 'var(--accent-rose)' : undefined,
               ...style,
             }}
@@ -80,9 +85,22 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
               props.onWheel?.(e);
             }}
             {...props}
+            type={isPassword && showPassword ? 'text' : props.type}
           />
 
-          {iconRight && (
+          {isPassword ? (
+            <button
+              type="button"
+              className="input-eye-btn"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-pressed={showPassword}
+              title={showPassword ? 'Hide password' : 'Show password'}
+              disabled={props.disabled}
+            >
+              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          ) : iconRight && (
             <span
               style={{
                 position: 'absolute',

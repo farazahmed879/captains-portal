@@ -3,6 +3,8 @@ import { userRepository, playerRepository } from '../repositories';
 import { ApiError } from '../utils/apiError';
 import { AUTH_CONSTANTS, MESSAGES } from '../constants';
 import { UserRole } from '../enums';
+import { User as UserModel } from '../models/User';
+import { assertAcceptablePassword } from '../utils/passwordPolicy';
 
 /**
  * super_admin can never be granted through the API (only seeded/DB-assigned),
@@ -156,10 +158,8 @@ export class UserService {
     if (!data.name || !data.name.trim()) {
       throw ApiError.badRequest('Name is required');
     }
-    // No default password: whoever creates the account must choose one.
-    if (!data.password || data.password.length < AUTH_CONSTANTS.PASSWORD_MIN_LENGTH) {
-      throw ApiError.badRequest(`Password must be at least ${AUTH_CONSTANTS.PASSWORD_MIN_LENGTH} characters.`);
-    }
+    // No default password: whoever creates the account must choose one, and not a guessable one.
+    assertAcceptablePassword(data.password);
     const role = data.role || UserRole.CAPTAIN;
     if (!Object.values(UserRole).includes(role as UserRole)) {
       throw ApiError.badRequest('Invalid role');
@@ -203,6 +203,8 @@ export class UserService {
       role,
       isActive: true,
     });
+    // The admin chose this password: the new user is asked to pick their own at first sign-in.
+    await UserModel.updateOne({ _id: user.id }, { $set: { mustChangePassword: true } });
 
     return {
       user: {

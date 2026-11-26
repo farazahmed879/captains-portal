@@ -13,6 +13,7 @@ import { DetailPageSkeleton } from '../../../components/ui/Skeleton';
 import { TournamentSponsorsSection } from '../../../components/TournamentSponsorsSection';
 import { DetailNav } from '../../../components/DetailNav';
 import { TournamentCharts } from '../../../components/detail-charts';
+import { EditMatchModal } from '../../../components/EditMatchModal';
 import {
   computeTournamentTotals,
   useTournamentActions,
@@ -41,6 +42,7 @@ export default function TournamentDetailPage() {
   const [isMomModalOpen, setIsMomModalOpen] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<TournamentTab>('matches');
   const [isExtraPaymentOpen, setIsExtraPaymentOpen] = useState<boolean>(false);
+  const [editingMatch, setEditingMatch] = useState<any>(null);
 
   const tournamentQuery = useQuery({
     queryKey: queryKeys.tournament(id),
@@ -165,6 +167,7 @@ export default function TournamentDetailPage() {
             matches={matches}
             handleOpenMatchExpense={handleOpenMatchExpense}
             handleOpenMatchFees={handleOpenMatchFees}
+            handleEditMatch={setEditingMatch}
           />
         )}
 
@@ -188,6 +191,13 @@ export default function TournamentDetailPage() {
             onChanged={invalidateSponsors}
           />
         )}
+
+        <EditMatchModal
+          isOpen={Boolean(editingMatch)}
+          onClose={() => setEditingMatch(null)}
+          match={editingMatch}
+          onSuccess={invalidateData}
+        />
 
         <TournamentModals
           tournament={tournament}

@@ -12,6 +12,8 @@ export interface IUser extends Document {
   role: `${UserRole}`;
   /** Set when someone else chose the password (e.g. a captain enabling a player login). */
   mustChangePassword?: boolean;
+  /** Set at sign-in when the password is a common/default one (e.g. "password123"). */
+  passwordIsDefault?: boolean;
   avatar?: string;
   isActive: boolean;
   dashboardSettings?: {
@@ -43,6 +45,7 @@ const UserSchema = new Schema<IUser>(
     },
     avatar: { type: String },
     mustChangePassword: { type: Boolean, default: false },
+    passwordIsDefault: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
     dashboardSettings: {
       widgets: { type: [String], default: [] },

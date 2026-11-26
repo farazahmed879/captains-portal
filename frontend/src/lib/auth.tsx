@@ -19,8 +19,13 @@ export interface UserSession {
   email: string;
   phone?: string;
   role: 'super_admin' | 'admin' | 'captain' | 'treasurer' | 'viewer' | 'player' | string;
-  /** Someone else set this password (e.g. a captain enabling a player login): ask for a new one. */
+  /** The app asks this user to choose a new password (see passwordNotice for why). */
   mustChangePassword?: boolean;
+  /**
+   * Why: 'default' = a common/default password anyone could guess (e.g. "password123");
+   * 'set_by_staff' = a captain or admin chose it.
+   */
+  passwordNotice?: 'default' | 'set_by_staff' | null;
   tenantId?: string;
   playerId?: string;
   player?: {
@@ -92,6 +97,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 playerId: res.user.playerId,
                 player: res.user.player,
                 mustChangePassword: Boolean(res.user.mustChangePassword),
+                passwordNotice: res.user.passwordNotice ?? null,
               };
               setUser(u);
               localStorage.setItem('cp_user', JSON.stringify(u));
@@ -136,6 +142,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           playerId: res.user.playerId,
           player: res.user.player,
           mustChangePassword: Boolean(res.user.mustChangePassword),
+          passwordNotice: res.user.passwordNotice ?? null,
         };
 
         setToken(res.token);
@@ -174,6 +181,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           playerId: res.user.playerId,
           player: res.user.player,
           mustChangePassword: Boolean(res.user.mustChangePassword),
+          passwordNotice: res.user.passwordNotice ?? null,
         };
 
         setToken(res.token);

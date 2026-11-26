@@ -10,6 +10,8 @@ import {
   playerReturnRepository,
 } from '../repositories';
 import { Tournament as TournamentModel } from '../models/Tournament';
+import { Match as MatchModel } from '../models/Match';
+import { entryFeeCredit, reimbursedOf } from '../utils/entryFeeCredit';
 import { UserRole, MatchResult, TournamentStatus } from '../enums';
 import { DASHBOARD_CHARTS, DASHBOARD_LIMITS } from '../constants';
 
@@ -37,12 +39,50 @@ export interface DashboardCharts {
   tournaments: { id: string; name: string; in: number; out: number; net: number }[];
 }
 
+export type MoneyLedgerKind = 'invested' | 'returns' | 'pnl' | 'prizes';
+
+/** Ledger categories that are prize money (the dashboard's "Winning Prizes" card). */
+const PRIZE_CATEGORIES = new Set(['Tournament prize', 'Match prize', 'Man of the match']);
+
 export interface MoneyLedger {
-  kind: 'invested' | 'returns' | 'pnl';
+  kind: MoneyLedgerKind;
   total: number;
   totalIn?: number;
   totalOut?: number;
   items: MoneyLedgerItem[];
+}
+
+/** One tournament's organizer account: the entry fee and everything that counts against it. */
+export interface PayableRow {
+  id: string;
+  name: string;
+  status: string;
+  startDate: Date | string | null;
+  matches: number;
+  entryFee: number;
+  advance: number;
+  /** Sum of the tournament's match costs. */
+  matchCosts: number;
+  /** Reimbursed amounts beyond each match's cost (the part not already in matchCosts). */
+  reimbursed: number;
+  extraPayments: number;
+  tournamentPrize: number;
+  matchPrizes: number;
+  /** Still payable: entry fee minus all of the above, never below 0. */
+  balance: number;
+  /** When payments and prizes exceed the entry fee, by how much. */
+  excess: number;
+}
+
+export interface PayableLedger {
+  /** Net payable: balances due minus surpluses on over-settled tournaments (negative = in the club's favour). */
+  total: number;
+  /** Sum of the balances still due, before surpluses are set against them. */
+  totalDue: number;
+  /** Sum of the surpluses on tournaments where payments and prizes passed the entry fee. */
+  totalOver: number;
+  owing: number;
+  rows: PayableRow[];
 }
 
 const rupees = (v: number) => `Rs. ${v.toLocaleString('en-US')}`;
@@ -54,7 +94,7 @@ const rupees = (v: number) => `Rs. ${v.toLocaleString('en-US')}`;
  */
 const groupByTournament = (
   raw: MoneyLedgerItem[],
-  kind: 'invested' | 'returns' | 'pnl'
+  kind: MoneyLedgerKind
 ): MoneyLedgerItem[] => {
   const standalone: MoneyLedgerItem[] = [];
   const groups = new Map<
@@ -93,7 +133,7 @@ const groupByTournament = (
     tournament: null, // the name is the description; the Tournament column is for loose items
     link: `/tournaments/${id}`,
     amount: g.amount,
-    direction: kind === 'invested' ? 'out' : kind === 'returns' ? 'in' : g.amount < 0 ? 'out' : 'in',
+    direction: kind === 'invested' ? 'out' : kind === 'pnl' ? (g.amount < 0 ? 'out' : 'in') : 'in',
   }));
 
   return [...grouped, ...standalone].sort(
@@ -218,6 +258,13 @@ export class DashboardService {
     );
     const totalPrizeMoney = tournamentPrizesWon + matchPrizesWon;
 
+    // Still payable to organizers, and reimbursements (match costs deducted from the entry fee).
+    const payable = await this.organizerBalances(tenantId, tournaments, matches, expenses);
+    const { totalReimbursed, reimbursedMatches } = payable;
+    // Net across tournaments: a surplus on one tournament is set against what is due on others.
+    const totalPayableToOrganizers = payable.rows.reduce((acc, r) => acc + r.balance - r.excess, 0);
+    const tournamentsWithBalance = payable.rows.filter((r) => r.balance > 0).length;
+
     // 4. Player Ledger Fees & Dues
     const payments =
       allowedTeamIds.length > 0
@@ -329,6 +376,8 @@ export class DashboardService {
         totalReturns,
         netProfitLoss,
         totalPrizeMoney,
+        tournamentPrizesWon,
+        matchPrizesWon,
         totalSponsorInvested,
         netSponsorship,
         totalPlayerFeeAssigned,
@@ -341,6 +390,10 @@ export class DashboardService {
         totalAdvancePayments,
         collectionRate,
         totalEntryFees,
+        totalPayableToOrganizers,
+        tournamentsWithBalance,
+        totalReimbursed,
+        reimbursedMatches,
         totalExpenses,
         totalMatchExpenses,
       },
@@ -358,8 +411,16 @@ export class DashboardService {
   async getMoneyLedger(
     tenantId: string,
     user: Viewer,
-    kind: 'invested' | 'returns' | 'pnl'
+    kind: MoneyLedgerKind
   ): Promise<MoneyLedger> {
+    if (kind === 'prizes') {
+      // Prize money only (tournament prizes, match prizes, MOM), one line per tournament.
+      const raw = (await this.buildLedgerItems(tenantId, user, 'returns')).filter((i) =>
+        PRIZE_CATEGORIES.has(i.category)
+      );
+      const total = raw.reduce((acc, i) => acc + i.amount, 0);
+      return { kind, total, items: groupByTournament(raw, kind) };
+    }
     if (kind === 'pnl') {
       const [paid, received] = await Promise.all([
         this.buildLedgerItems(tenantId, user, 'invested'),
@@ -444,6 +505,90 @@ export class DashboardService {
   }
 
   /** Detailed (ungrouped) money lines: one per match, expense, sponsor, prize, fee batch or refund. */
+  /**
+   * Per tournament: entry fee minus everything counted against it (advance, each match's cost or
+   * reimbursed amount — see entryFeeCredit — extra payments, and prizes). Used by the dashboard's
+   * "Payable to Organizers" card and its ledger, so both always show the same figure.
+   * `advancePayment` and reimbursements exist only in the Mongoose models, so they are read there.
+   */
+  private async organizerBalances(tenantId: string, tournaments: any[], matches: any[], expenses: any[]) {
+    const [advanceDocs, reimbDocs] = await Promise.all([
+      tournaments.length
+        ? TournamentModel.find({ _id: { $in: tournaments.map((t) => t.id) }, tenantId })
+            .select('advancePayment')
+            .lean()
+        : Promise.resolve([] as any[]),
+      matches.length
+        ? MatchModel.find({ _id: { $in: matches.map((m) => m.id) }, isReimbursed: true })
+            .select('isReimbursed reimbursedAmount')
+            .lean()
+        : Promise.resolve([] as any[]),
+    ]);
+    const advanceById = new Map((advanceDocs as any[]).map((t) => [String(t._id), Number(t.advancePayment) || 0]));
+    const reimbById = new Map((reimbDocs as any[]).map((m) => [String(m._id), m]));
+    const withReimb = (m: any) => ({ ...m, ...(reimbById.get(m.id) || {}) });
+
+    const rows: PayableRow[] = tournaments.map((t) => {
+      const tMatches = matches.filter((m) => String(m.tournamentId) === t.id).map(withReimb);
+      const advance = advanceById.get(t.id) || 0;
+      const matchCosts = tMatches.reduce((acc, m) => acc + (m.totalMatchExpense || 0), 0);
+      const credited = tMatches.reduce((acc, m) => acc + entryFeeCredit(m), 0);
+      const extraPayments = expenses
+        .filter((e) => String(e.tournamentId) === t.id)
+        .reduce((acc, e) => acc + (e.amount || 0), 0);
+      const tournamentPrize = t.actualWinningPrizeWon || 0;
+      const matchPrizes = tMatches.reduce((acc, m) => acc + (m.winningPrizeMoney || 0) + (m.momPrizeMoney || 0), 0);
+      const entryFee = t.entryFee || 0;
+      const remaining = entryFee - advance - credited - extraPayments - tournamentPrize - matchPrizes;
+      return {
+        id: t.id,
+        name: t.name,
+        status: t.status,
+        startDate: t.startDate,
+        matches: tMatches.length,
+        entryFee,
+        advance,
+        matchCosts,
+        reimbursed: credited - matchCosts,
+        extraPayments,
+        tournamentPrize,
+        matchPrizes,
+        balance: Math.max(0, remaining),
+        excess: Math.max(0, -remaining),
+      };
+    });
+
+    const allReimb = matches.map((m) => reimbursedOf(withReimb(m)));
+    return {
+      rows,
+      totalReimbursed: allReimb.reduce((acc, v) => acc + v, 0),
+      reimbursedMatches: allReimb.filter((v) => v > 0).length,
+    };
+  }
+
+  /** Ledger behind the "Payable to Organizers" card: one row per tournament, owing first. */
+  async getPayableLedger(tenantId: string, user: Viewer): Promise<PayableLedger> {
+    const { allowedTeamIds, teamFilter } = await this.resolveScope(tenantId, user);
+    if (allowedTeamIds.length === 0) return { total: 0, totalDue: 0, totalOver: 0, owing: 0, rows: [] };
+    const [tournaments, matches, expenses] = await Promise.all([
+      tournamentRepository.findMany(tenantId, teamFilter),
+      matchRepository.findMany(tenantId, teamFilter),
+      expenseRepository.findMany(tenantId, teamFilter),
+    ]);
+    const { rows } = await this.organizerBalances(tenantId, tournaments, matches, expenses);
+    rows.sort(
+      (a, b) =>
+        b.balance - a.balance || new Date(b.startDate || 0).getTime() - new Date(a.startDate || 0).getTime()
+    );
+    return {
+      total: rows.reduce((acc, r) => acc + r.balance - r.excess, 0),
+      totalDue: rows.reduce((acc, r) => acc + r.balance, 0),
+      totalOver: rows.reduce((acc, r) => acc + r.excess, 0),
+      owing: rows.filter((r) => r.balance > 0).length,
+      rows,
+    };
+  }
+
   private async buildLedgerItems(
     tenantId: string,
     user: Viewer,

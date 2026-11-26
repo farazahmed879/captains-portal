@@ -10,6 +10,7 @@ import { Match, MatchPayment } from '../types';
 import { formatDate, formatNumber } from '../lib/format';
 import { cellMain, cellSub, cellNum, cellOneLine, signedColor } from './cellStyles';
 import { getMatchResultVariant } from '../constants/badgeVariants';
+import { MatchCostCell } from './MatchCostCell';
 
 interface MatchColumnActions {
   onPayments: (id: string) => void;
@@ -63,9 +64,7 @@ export const getMatchColumns = ({
   {
     header: 'Match Cost',
     align: 'right',
-    render: (m: any) => (
-      <span style={{ ...cellMain, ...cellNum }}>Rs. {formatNumber(m.totalMatchExpense || 0)}</span>
-    ),
+    render: (m: any) => <MatchCostCell match={m} />,
   },
   {
     header: 'Squad Fees',

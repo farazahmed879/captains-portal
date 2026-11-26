@@ -149,8 +149,10 @@ export const CreateMatchModal: React.FC<CreateMatchModalProps> = ({
         perPlayerFee: Number(values.perPlayerFee) || 0,
         totalMatchExpense: expenseAmount,
         groundCost: expenseAmount,
-        isReimbursed: isTourney,
-        reimbursedAmount: isTourney ? expenseAmount : 0,
+        // The cost entered here is the match fee the club paid. It is only marked as reimbursed
+        // (deducted from the entry fee) when chosen explicitly in "Match Fee".
+        isReimbursed: false,
+        reimbursedAmount: 0,
         overs: Number(values.overs) || 20,
       };
 

@@ -6,11 +6,19 @@ import { AUTH_CONSTANTS, MESSAGES, SYSTEM_DEFAULTS } from '../constants';
 import { UserRole } from '../enums';
 import { getJwtSecret } from '../config/jwt';
 import { User as UserModel } from '../models/User';
+import { assertAcceptablePassword, isCommonPassword } from '../utils/passwordPolicy';
 
-/** `mustChangePassword` lives only in the Mongoose model (not the Prisma schema), so read it there. */
-const mustChangePassword = async (userId: string) => {
-  const doc = await UserModel.findById(userId).select('mustChangePassword').lean();
-  return Boolean((doc as any)?.mustChangePassword);
+/** Why the app asks the user to change their password, if it does. */
+export type PasswordNotice = 'default' | 'set_by_staff' | null;
+
+/**
+ * The password flags live only in the Mongoose model (not the Prisma schema), so read them there.
+ * 'default' (a guessable password) wins over 'set_by_staff' (someone else chose it).
+ */
+const passwordStatus = async (userId: string) => {
+  const doc: any = await UserModel.findById(userId).select('mustChangePassword passwordIsDefault').lean();
+  const passwordNotice: PasswordNotice = doc?.passwordIsDefault ? 'default' : doc?.mustChangePassword ? 'set_by_staff' : null;
+  return { passwordNotice, mustChangePassword: passwordNotice !== null };
 };
 
 export class AuthService {
@@ -56,6 +64,12 @@ export class AuthService {
       throw ApiError.unauthorized(MESSAGES.LOGIN_INCORRECT_PASSWORD);
     }
 
+    // Signed in with a guessable password (e.g. the seed's "password123"): ask them to change it.
+    // Only the plain password at sign-in can tell us this, so remember it on the account.
+    if (isCommonPassword(password)) {
+      await UserModel.updateOne({ _id: user.id }, { $set: { passwordIsDefault: true } });
+    }
+
     const token = this.generateToken(user);
 
     // Enrich with linked Player profile (player accounts are always linked explicitly)
@@ -83,7 +97,7 @@ export class AuthService {
         tenantId: user.tenantId,
         playerId: user.playerId || playerProfile?.id,
         dashboardSettings: user.dashboardSettings,
-        mustChangePassword: await mustChangePassword(user.id),
+        ...(await passwordStatus(user.id)),
         player: playerProfile
           ? {
               id: playerProfile.id,
@@ -126,7 +140,7 @@ export class AuthService {
       tenantId: user.tenantId,
       playerId: user.playerId || playerProfile?.id,
       dashboardSettings: user.dashboardSettings,
-      mustChangePassword: await mustChangePassword(user.id),
+      ...(await passwordStatus(user.id)),
       player: playerProfile
         ? {
             id: playerProfile.id,
@@ -178,6 +192,7 @@ export class AuthService {
       });
     }
 
+    assertAcceptablePassword(data.password);
     const hashedPassword = await bcrypt.hash(data.password, AUTH_CONSTANTS.SALT_ROUNDS);
 
     const newUser = await userRepository.create({
@@ -244,9 +259,8 @@ export class AuthService {
     if (!currentPassword || !newPassword) {
       throw ApiError.badRequest('Current and new password are required.');
     }
-    if (newPassword.length < AUTH_CONSTANTS.PASSWORD_MIN_LENGTH) {
-      throw ApiError.badRequest(`New password must be at least ${AUTH_CONSTANTS.PASSWORD_MIN_LENGTH} characters.`);
-    }
+    assertAcceptablePassword(newPassword, 'New password');
+    if (newPassword === currentPassword) throw ApiError.badRequest('Choose a password different from the current one.');
     const user = await userRepository.findById(userId);
     if (!user) throw ApiError.notFound(MESSAGES.USER_NOT_FOUND);
 
@@ -256,7 +270,7 @@ export class AuthService {
 
     const password = await bcrypt.hash(newPassword, AUTH_CONSTANTS.SALT_ROUNDS);
     await userRepository.update(userId, { password });
-    await UserModel.updateOne({ _id: userId }, { $set: { mustChangePassword: false } });
+    await UserModel.updateOne({ _id: userId }, { $set: { mustChangePassword: false, passwordIsDefault: false } });
     return { message: 'Password updated.' };
   }
 
