@@ -13,3 +13,6 @@ node_modules/
 
 # Database backups (contain all club data)
 /backend/backups
+
+# Filled-in Portainer stack variables (secrets)
+*.portainer.env
