@@ -224,6 +224,7 @@ model MatchPayment {
   feeAssigned    Float     @default(0)
   feePaid        Float     @default(0)
   paymentStatus  String    @default("pending") // paid, partial, pending
+  attendance     String? // played (default, set by Mongoose) or no_show ("topi": committed but did not come); older records have none
   paymentMethod  String    @default("cash")
   paymentDate    DateTime?
   transactionRef String?

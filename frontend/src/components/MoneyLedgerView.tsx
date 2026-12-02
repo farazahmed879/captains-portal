@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { fetchApi } from '../lib/api';
+import { useAsUserParam, withAsUser } from '../lib/viewAs';
 
 import { Header } from './Header';
 import { DataTable, Input } from './ui';
@@ -59,9 +60,11 @@ export const MoneyLedgerView: React.FC<{ kind: MoneyLedgerKind }> = ({ kind }) =
   const [direction, setDirection] = useState<'all' | 'in' | 'out'>('all');
   const isPnl = kind === 'pnl';
 
+  const { asUser, ready } = useAsUserParam();
   const { data, isLoading } = useQuery({
-    queryKey: ['dashboard', 'ledger', kind],
-    queryFn: () => fetchApi<LedgerResponse>(`/dashboard/ledger/${kind}`),
+    queryKey: ['dashboard', 'ledger', kind, asUser],
+    queryFn: () => fetchApi<LedgerResponse>(withAsUser(`/dashboard/ledger/${kind}`, asUser)),
+    enabled: ready,
   });
   const items = data?.items || [];
 

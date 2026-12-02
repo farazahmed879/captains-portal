@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { Input } from './Input';
 import { Select } from './Select';
 import { Button } from './Button';
@@ -71,7 +71,23 @@ export function ListToolbar<T extends string = string>({ tabs, search, filters =
               placeholder={search.placeholder}
               value={search.value}
               onChange={(e) => search.onChange(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && search.value) search.onChange('');
+              }}
               icon={<Search size={14} />}
+              iconRight={
+                search.value ? (
+                  <button
+                    type="button"
+                    className="input-clear-btn"
+                    onClick={() => search.onChange('')}
+                    aria-label="Clear search"
+                    title="Clear search"
+                  >
+                    <X size={14} />
+                  </button>
+                ) : undefined
+              }
             />
           </div>
         )}

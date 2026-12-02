@@ -51,7 +51,7 @@ export const MiniStatsSkeleton: React.FC<{ className?: string }> = ({
 }) => {
   return (
     <div className={`${styles.miniStatsGrid} ${className}`.trim()}>
-      {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
+      {[1, 2, 3].map((i) => (
         <div key={i} className={styles.miniStatCardSkeleton}>
           <Skeleton variant="rounded" width={38} height={38} borderRadius={10} />
           <div className={styles.miniStatInfo}>

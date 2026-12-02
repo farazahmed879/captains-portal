@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { sortNewest, type NewestSort } from '../../lib/sortNewest';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -97,6 +98,8 @@ export default function TournamentsPage() {
   const viewMode = isMobile ? 'table' : preferredView;
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  // Newest added first by default, so a tournament that was just added is at the top.
+  const [sortMode, setSortMode] = useState<NewestSort>('added');
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isBulkDeleting, setIsBulkDeleting] = useState<boolean>(false);
@@ -123,7 +126,7 @@ export default function TournamentsPage() {
   };
   const [pageSize, setPageSize] = usePageSize('tournaments');
 
-  const filteredTournaments = tournaments.filter((t) => {
+  const filteredTournaments = sortNewest(tournaments, sortMode, 'startDate').filter((t) => {
     const matchesSearch =
       t.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (t.venue || '').toLowerCase().includes(searchQuery.toLowerCase());
@@ -172,6 +175,17 @@ export default function TournamentsPage() {
                 setCurrentPage(1);
               },
               options: withAllOption('All Statuses', TOURNAMENT_STATUS_OPTIONS, 'all'),
+            },
+            {
+              value: sortMode,
+              onChange: (value) => {
+                setSortMode(value as NewestSort);
+                setCurrentPage(1);
+              },
+              options: [
+                { value: 'added', label: 'Sort: Newest added' },
+                { value: 'date', label: 'Sort: Start date (newest)' },
+              ],
             },
           ]}
           view={{ value: viewMode, onChange: setViewMode }}

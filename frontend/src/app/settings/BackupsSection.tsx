@@ -26,17 +26,21 @@ interface BackupOverview {
 const BACKUPS_KEY = ['backups'] as const;
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-/** "0 2 * * 0" -> "Every Sunday at 2:00 AM"; anything more unusual is shown as written. */
+/** "0 2 * * 0" -> "Every Sunday at 2:00 AM", "0 2 * * *" -> "Every day at 2:00 AM"; else as written. */
 const describeSchedule = (cron: string) => {
-  const m = /^(\d{1,2}) (\d{1,2}) \* \* ([0-6])$/.exec(cron.trim());
+  const m = /^(\d{1,2}) (\d{1,2}) \* \* ([0-6*])$/.exec(cron.trim());
   if (!m) return `Cron: ${cron}`;
-  const [, min, hour, dow] = m.map(Number) as unknown as number[];
-  const h = hour % 12 || 12;
-  return `Every ${WEEKDAYS[dow]} at ${h}:${String(min).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
+  const min = Number(m[1]);
+  const hour = Number(m[2]);
+  const at = `${hour % 12 || 12}:${String(min).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
+  return m[3] === '*' ? `Every day at ${at}` : `Every ${WEEKDAYS[Number(m[3])]} at ${at}`;
 };
 
-/** Settings → Backups (super admin only): weekly schedule, destinations, back up now, history. */
-export function BackupsSection() {
+/**
+ * Settings → Backups (admins and the super admin): back up now, the history grid, and the setup.
+ * Only the super admin can download a backup file (the API agrees).
+ */
+export function BackupsSection({ canDownload = false }: { canDownload?: boolean }) {
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: BACKUPS_KEY,
@@ -77,18 +81,38 @@ export function BackupsSection() {
   }
   const { settings, runs } = data;
 
+  const lastRun = runs[0];
+
   return (
     <>
-      <section className={`${styles.card} ${styles.rowCard}`}>
-        <div>
-          <h2 className={styles.cardTitle}>Back up now</h2>
-          <p className={styles.cardHint}>
-            Saves the whole database to a file and sends it to every destination that is set up.
-          </p>
+      <section className={styles.card}>
+        <div className={styles.rowCard} style={{ padding: 0, border: 'none', boxShadow: 'none' }}>
+          <div>
+            <h2 className={styles.cardTitle}>Backups</h2>
+            <p className={styles.cardHint}>
+              {lastRun
+                ? `Last backup ${new Date(lastRun.startedAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}. `
+                : 'No backup yet. '}
+              “Back up now” saves the whole database and sends it to every destination that is set up.
+            </p>
+          </div>
+          <Button variant="primary" loading={backupNow.isPending} onClick={() => backupNow.mutate()}>
+            Back up now
+          </Button>
         </div>
-        <Button variant="primary" loading={backupNow.isPending} onClick={() => backupNow.mutate()}>
-          Back up now
-        </Button>
+        <div style={{ marginTop: 14 }}>
+          <DataTable
+            data={runs}
+            keyExtractor={(r) => r._id}
+            columns={getBackupColumns({ onDownload: canDownload ? download : undefined })}
+            emptyMessage="No backups yet. Click “Back up now” to make the first one."
+          />
+        </div>
+        <p className={styles.cardHint} style={{ marginTop: 10 }}>
+          {canDownload
+            ? `The server keeps the last ${settings.keepFiles} files for download.`
+            : 'Backup files go to the e-mail and Google Drive set up below; only the super admin can download them here.'}
+        </p>
       </section>
 
       <section className={styles.card}>
@@ -96,7 +120,7 @@ export function BackupsSection() {
         <p className={styles.cardHint}>Destinations and the passphrase are set in the server’s .env file.</p>
         <dl className={styles.facts}>
           <div>
-            <dt>Weekly backup</dt>
+            <dt>Automatic backup</dt>
             <dd>
               {settings.scheduleEnabled ? describeSchedule(settings.schedule) : 'Off'}
               <span className={styles.muted}> · {settings.timezone}</span>
@@ -128,18 +152,6 @@ export function BackupsSection() {
         )}
       </section>
 
-      <section className={styles.card}>
-        <h2 className={styles.cardTitle}>History</h2>
-        <p className={styles.cardHint}>The server keeps the last {settings.keepFiles} files for download.</p>
-        <div style={{ marginTop: 12 }}>
-          <DataTable
-            data={runs}
-            keyExtractor={(r) => r._id}
-            columns={getBackupColumns({ onDownload: download })}
-            emptyMessage="No backups yet."
-          />
-        </div>
-      </section>
     </>
   );
 }

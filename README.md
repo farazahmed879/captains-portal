@@ -40,18 +40,17 @@ JWT_SECRET=<generate-a-long-random-string>
 CLIENT_URL=http://localhost:3000
 ```
 
-### 2. Seed Database with Initial Super Admin & Sample Cricket Data
+### 2. Seed a new database with the starting accounts
 Run the seed command:
 ```bash
 npm run seed:backend
 ```
-This populates:
-- **Super Admin Account**: `admin@captainsportal.com` / `admin123`
-- **2 Teams**: *Shaheen Warriors XI* (Hard Ball) & *Karachi Night Kingsmen* (Tape Ball)
-- **12 Registered Players** with styles and jersey numbers
-- **1 Tournament** (*Karachi Ramadan Night Cup 2026*) with Champions Trophy & Rs. 120,000 cash prize
-- **Friendly & Tournament Matches** with ground costs, squad collections, and MOM awards
-- **Team Expenditures & Sponsor Investments**
+It only creates one club and two accounts, with no teams or other data (those are entered in the app):
+- **Super Admin**: `admin@captainsportal.com` / `admin123`
+- **Test Captain**: `test@example.com` / `password123`
+
+Change both passwords after signing in (the app asks you to). The seed only runs on an empty database;
+`npm run seed -- --reset` (in `backend/`) **erases everything** first.
 
 ### 3. Start Backend & Frontend Dev Servers
 First time only, install packages for the root, backend and frontend:

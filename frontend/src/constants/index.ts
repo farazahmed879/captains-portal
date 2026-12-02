@@ -68,6 +68,7 @@ export const PLAYER_ROLE_OPTIONS: SelectOption<PlayerRole>[] = [
 ];
 
 export const PLAYER_SORT_OPTIONS = [
+  { value: 'newest', label: 'Sort: Newest added' },
   { value: 'name', label: 'Sort: Name (A-Z)' },
   { value: 'due', label: 'Sort: Due (High → Low)' },
   { value: 'matches', label: 'Sort: Matches Played' },

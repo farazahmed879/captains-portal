@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { fetchApi } from '../../lib/api';
+import { useAsUserParam, withAsUser } from '../../lib/viewAs';
 import { formatNumber } from '../../lib/format';
 import { Header } from '../../components/Header';
 import { BackButton } from '../../components/BackButton';
@@ -25,9 +26,11 @@ const rs = (v: number) => `Rs. ${formatNumber(v)}`;
 /** Ledger behind the dashboard's "Payable to Organizers" card: how each tournament's balance is reached. */
 export default function PayablePage() {
   const router = useRouter();
+  const { asUser, ready } = useAsUserParam();
   const { data, isLoading } = useQuery({
-    queryKey: ['dashboard', 'ledger', 'payable'],
-    queryFn: () => fetchApi<PayableResponse>('/dashboard/ledger/payable'),
+    queryKey: ['dashboard', 'ledger', 'payable', asUser],
+    queryFn: () => fetchApi<PayableResponse>(withAsUser('/dashboard/ledger/payable', asUser)),
+    enabled: ready,
   });
   const rows = useMemo(() => data?.rows || [], [data]);
   // Tournaments taken out of the calculation; everything else (including new ones) is included.

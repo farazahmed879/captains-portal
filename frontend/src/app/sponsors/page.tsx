@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { sortNewest, type NewestSort } from '../../lib/sortNewest';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -111,6 +112,8 @@ export default function SponsorsPage() {
   const viewMode = isMobile ? 'table' : preferredView;
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [contractFilter, setContractFilter] = useState<string>('');
+  // Newest added first by default, so a sponsor that was just added is at the top.
+  const [sortMode, setSortMode] = useState<NewestSort>('added');
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isBulkDeleting, setIsBulkDeleting] = useState<boolean>(false);
@@ -137,7 +140,7 @@ export default function SponsorsPage() {
   };
   const [pageSize, setPageSize] = usePageSize('sponsors');
 
-  const filteredSponsors = sponsors.filter(
+  const filteredSponsors = sortNewest(sponsors as any[], sortMode, 'investmentDate').filter(
     (s) => {
       const qMatch =
         (s.sponsorName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -213,6 +216,17 @@ export default function SponsorsPage() {
                 setCurrentPage(1);
               },
               options: withAllOption('All Contracts', SPONSOR_CONTRACT_OPTIONS),
+            },
+            {
+              value: sortMode,
+              onChange: (value) => {
+                setSortMode(value as NewestSort);
+                setCurrentPage(1);
+              },
+              options: [
+                { value: 'added', label: 'Sort: Newest added' },
+                { value: 'date', label: 'Sort: Investment date (newest)' },
+              ],
             },
           ]}
           view={{ value: viewMode, onChange: setViewMode }}

@@ -1,3 +1,4 @@
+import { isNoShow } from '../utils/attendance';
 import {
   playerRepository,
   paymentRepository,
@@ -78,7 +79,7 @@ export class PlayerService {
           ...p,
           _id: p.id,
           teamIds: teams.filter(Boolean),
-          matchesPlayed: payments.length,
+          matchesPlayed: payments.filter((pay) => !isNoShow(pay)).length,
           tournamentsCount,
           lastMatchDate,
           totalFeeAssigned,
@@ -146,7 +147,7 @@ export class PlayerService {
       totalReturned,
       pendingDue,
       advanceCredit: Math.max(0, totalFeePaid - totalFeeAssigned),
-      matchesPlayed: matchHistory.length,
+      matchesPlayed: matchHistory.filter((rec: any) => !isNoShow(rec)).length,
       tournamentsCount: tournamentIds.size,
     };
 

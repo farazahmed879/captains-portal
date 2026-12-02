@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { sortNewest, type NewestSort } from '../../lib/sortNewest';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -50,6 +51,8 @@ export default function MatchesPage() {
   const [selectedTournamentFilter, setSelectedTournamentFilter] = useState<string>('');
   const [resultFilter, setResultFilter] = useState<string>('');
   const [reimbursementFilter, setReimbursementFilter] = useState<'' | 'reimbursed' | 'not_reimbursed'>('');
+  // Newest added first by default, so a match that was just scheduled is at the top.
+  const [sortMode, setSortMode] = useState<NewestSort>('added');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [preferredView, setViewMode] = useState<'table' | 'grid'>('table');
   // Phones always show the list; the List/Grid switch is hidden there (globals.css).
@@ -233,7 +236,7 @@ export default function MatchesPage() {
     }
   };
 
-  const filteredMatches = matches.filter((m) => {
+  const filteredMatches = sortNewest(matches, sortMode, 'matchDate').filter((m) => {
     const q = searchQuery.toLowerCase();
     const venueMatch = (m.venue || '').toLowerCase().includes(q);
     const oppMatch = (m.opponentTeam || '').toLowerCase().includes(q);
@@ -313,6 +316,17 @@ export default function MatchesPage() {
                 { value: '', label: 'All Match Costs' },
                 { value: 'reimbursed', label: 'Reimbursed' },
                 { value: 'not_reimbursed', label: 'Not Reimbursed' },
+              ],
+            },
+            {
+              value: sortMode,
+              onChange: (value) => {
+                setSortMode(value as NewestSort);
+                setCurrentPage(1);
+              },
+              options: [
+                { value: 'added', label: 'Sort: Newest added' },
+                { value: 'date', label: 'Sort: Match date (newest)' },
               ],
             },
           ]}

@@ -96,6 +96,12 @@ export enum PaymentStatus {
   PENDING = 'pending',
 }
 
+/** Whether a squad player actually played: 'no_show' = committed but did not come ("topi"). */
+export enum Attendance {
+  PLAYED = 'played',
+  NO_SHOW = 'no_show',
+}
+
 export enum PaymentMethod {
   CASH = 'cash',
   EASYPAISA = 'easypaisa',

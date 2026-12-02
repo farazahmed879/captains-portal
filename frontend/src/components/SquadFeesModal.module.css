@@ -988,3 +988,10 @@
   gap: 12px;
 }
 .drawerEditor .tableBody { max-height: none; overflow: visible; }
+
+.pillBtnUnpaidActive {
+  border-color: #b45309;
+  background: #fffbeb;
+  color: #b45309;
+  font-weight: 700;
+}

@@ -1,11 +1,14 @@
 'use client';
 
 import React, { useEffect, useState, useMemo, useRef } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Header } from '../../components/Header';
 import { fetchApi } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
+import { readViewAs, saveViewAs, withAsUser } from '../../lib/viewAs';
+import { Select } from '../../components/ui';
 import { confirmDelete } from '../../lib/alerts';
 import { PlayerReturnModal } from '../../components/PlayerReturnModal';
 import { UserRoleManagement } from '../../components/UserRoleManagement';
@@ -38,6 +41,37 @@ export default function DashboardPage() {
   const router = useRouter();
   const { user: authUser } = useAuth();
   const [adminTab, setAdminTab] = useState<'overview' | 'users'>('overview');
+
+  // A super admin has no teams of their own: they pick whose dashboard to look at.
+  const viewerIsSuperAdmin = authUser?.role === 'super_admin';
+  const [viewAs, setViewAs] = useState<string>('');
+  useEffect(() => {
+    if (viewerIsSuperAdmin) setViewAs(readViewAs());
+  }, [viewerIsSuperAdmin]);
+  const { data: usersRes } = useQuery({
+    queryKey: ['admin-users-list'],
+    queryFn: () => fetchApi<{ success: boolean; users: any[] }>('/users'),
+    enabled: viewerIsSuperAdmin,
+  });
+  const viewableUsers = useMemo(
+    () =>
+      (usersRes?.users || [])
+        .filter((u: any) => u.role !== 'super_admin')
+        .sort((a: any, b: any) => String(a.name).localeCompare(String(b.name))),
+    [usersRes]
+  );
+  // A remembered user who no longer exists is dropped.
+  useEffect(() => {
+    if (viewAs && usersRes?.success && !viewableUsers.some((u: any) => (u.id || u._id) === viewAs)) {
+      setViewAs('');
+      saveViewAs('');
+    }
+  }, [viewAs, usersRes, viewableUsers]);
+  // Players have no dashboard: they only see their own ledger, so that is what a super admin gets.
+  const viewedUser = viewableUsers.find((u: any) => (u.id || u._id) === viewAs);
+  const viewedPlayer = viewedUser?.role === 'player' ? viewedUser : null;
+  const needsViewAs = viewerIsSuperAdmin && (!viewAs || !!viewedPlayer);
+  const asUser = viewerIsSuperAdmin ? viewAs : '';
 
   // Return/Refund Modal state
   const [isReturnModalOpen, setIsReturnModalOpen] = useState<boolean>(false);
@@ -173,20 +207,23 @@ export default function DashboardPage() {
     isLoading: isStatsLoading,
     refetch: refetchStats,
   } = useQuery({
-    queryKey: ['dashboard', 'stats'],
+    queryKey: ['dashboard', 'stats', asUser],
+    enabled: !needsViewAs,
     queryFn: () =>
       fetchApi<{
         success: boolean;
+        scope?: { teamIds: string[] };
         summary: any;
         finances: any;
         recentMatches: RecentMatch[];
         playersWithDues: PlayerWithDues[];
-      }>('/dashboard/stats'),
+      }>(withAsUser('/dashboard/stats', asUser)),
   });
 
   const { data: chartsRes, isLoading: isChartsLoading } = useQuery({
-    queryKey: ['dashboard', 'charts'],
-    queryFn: () => fetchApi<{ success: boolean } & DashboardChartsData>('/dashboard/charts'),
+    queryKey: ['dashboard', 'charts', asUser],
+    enabled: !needsViewAs,
+    queryFn: () => fetchApi<{ success: boolean } & DashboardChartsData>(withAsUser('/dashboard/charts', asUser)),
   });
 
   const { data: playersRes } = useQuery({
@@ -215,10 +252,20 @@ export default function DashboardPage() {
   });
 
   const stats = statsRes?.success ? statsRes : null;
-  const playersList = playersRes?.success && playersRes.players ? playersRes.players : [];
-  const tournamentsList = tournRes?.success && tournRes.tournaments ? tournRes.tournaments : [];
-  const teamsList = teamsRes?.success && teamsRes.teams ? teamsRes.teams : [];
-  const sponsorsList = sponsRes?.success && sponsRes.sponsors ? sponsRes.sponsors : [];
+  // Widgets list only the records of the teams this dashboard covers (the user's own teams, or
+  // the chosen user's for a super admin). Until that scope is known they list nothing.
+  const scopeTeamIds: string[] | null = statsRes?.success ? statsRes.scope?.teamIds ?? null : null;
+  const { playersList, tournamentsList, teamsList, sponsorsList } = useMemo(() => {
+    const inScope = new Set(scopeTeamIds || []);
+    const idOf = (v: any): string => (typeof v === 'string' ? v : v?._id || v?.id || '');
+    const list = (res: any, key: string): any[] => (res?.success && res[key] ? res[key] : []);
+    return {
+      playersList: list(playersRes, 'players').filter((p) => (p.teamIds || []).some((t: any) => inScope.has(idOf(t)))),
+      tournamentsList: list(tournRes, 'tournaments').filter((t) => inScope.has(idOf(t.teamId))),
+      teamsList: list(teamsRes, 'teams').filter((tm) => inScope.has(idOf(tm))),
+      sponsorsList: list(sponsRes, 'sponsors').filter((s) => inScope.has(idOf(s.teamId))),
+    };
+  }, [scopeTeamIds, playersRes, tournRes, teamsRes, sponsRes]);
 
   useEffect(() => {
     if (meRes?.success && meRes.user?.dashboardSettings) {
@@ -295,8 +342,65 @@ export default function DashboardPage() {
           <UserRoleManagement />
         ) : (
           <>
-            {/* Top 4 Financial Metric Boxes */}
-            <MiniStatsGrid stats={stats} isLoading={isStatsLoading} />
+            {/* Super admin: whose dashboard this is (they have no teams of their own) */}
+            {viewerIsSuperAdmin && (
+              <div className="card card-flat dash-view-as">
+                <div className="dash-view-as-text">
+                  <div className="dash-view-as-title">Viewing dashboard of</div>
+                  <div className="dash-view-as-hint">
+                    Shows exactly what the chosen captain or treasurer sees; for a player, their own ledger.
+                  </div>
+                </div>
+                <div className="dash-view-as-select">
+                  <Select
+                    searchable
+                    searchPlaceholder="Search users..."
+                    placeholder="Choose a user..."
+                    value={viewAs}
+                    onChange={(e) => {
+                      setViewAs(e.target.value);
+                      saveViewAs(e.target.value);
+                    }}
+                    options={viewableUsers.map((u: any) => ({
+                      value: u.id || u._id,
+                      label: `${u.name} · ${u.roleLabel || u.role}`,
+                    }))}
+                  />
+                </div>
+              </div>
+            )}
+
+            {needsViewAs ? (
+              <div className="card card-flat" style={{ padding: '28px 22px', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                {viewedPlayer ? (
+                  <>
+                    <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                      Players don’t have a dashboard.
+                    </div>
+                    <div style={{ marginTop: 4 }}>
+                      When {viewedPlayer.name} signs in, they see only their own ledger: their match fees, payments
+                      and dues.
+                    </div>
+                    {viewedPlayer.player?._id ? (
+                      <Link
+                        href={`/players/${viewedPlayer.player._id}`}
+                        className="btn btn-primary"
+                        style={{ display: 'inline-flex', marginTop: 14 }}
+                      >
+                        Open {viewedPlayer.name}’s ledger
+                      </Link>
+                    ) : (
+                      <div style={{ marginTop: 10 }}>This account is not linked to a player record yet.</div>
+                    )}
+                  </>
+                ) : (
+                  'Choose a user above to see their dashboard.'
+                )}
+              </div>
+            ) : (
+            <>
+            {/* Top Financial Metric Boxes */}
+            <MiniStatsGrid stats={stats} isLoading={isStatsLoading} asUser={asUser} />
 
             {/* Charts: cash flow, spend by category, tournament profit / loss */}
             <DashboardCharts data={chartsRes?.success ? chartsRes : null} isLoading={isChartsLoading} />
@@ -388,6 +492,8 @@ export default function DashboardPage() {
             )}
             </div>
             </div>
+            </>
+            )}
           </>
         )}
       </div>

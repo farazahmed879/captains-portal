@@ -1,5 +1,5 @@
 import { Schema, model, Document, Types } from 'mongoose';
-import { PaymentStatus, PaymentMethod } from '../enums';
+import { PaymentStatus, PaymentMethod, Attendance } from '../enums';
 
 export interface IMatchPayment extends Document {
   tenantId: Types.ObjectId;
@@ -9,6 +9,8 @@ export interface IMatchPayment extends Document {
   feeAssigned: number;
   feePaid: number;
   paymentStatus: 'paid' | 'partial' | 'pending';
+  /** 'no_show' = committed to the match but did not come ("topi"); the fee still stands. */
+  attendance: 'played' | 'no_show';
   paymentMethod: 'cash' | 'easypaisa' | 'jazzcash' | 'bank_transfer' | 'other';
   paymentDate?: Date;
   transactionRef?: string;
@@ -34,6 +36,11 @@ const MatchPaymentSchema = new Schema<IMatchPayment>(
       type: String,
       enum: Object.values(PaymentMethod),
       default: PaymentMethod.CASH,
+    },
+    attendance: {
+      type: String,
+      enum: Object.values(Attendance),
+      default: Attendance.PLAYED,
     },
     paymentDate: { type: Date },
     transactionRef: { type: String, trim: true },

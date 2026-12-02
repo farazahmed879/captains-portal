@@ -19,6 +19,8 @@ export interface ChartCardProps {
   subtitle?: string;
   /** Shown for charts with two or more series. */
   legend?: ChartLegendItem[];
+  /** Key figures for the whole chart, shown under the title (e.g. totals for the period). */
+  summary?: { label: string; value: string; tone?: 'positive' | 'negative' }[];
   /** The same numbers as a table, for reading exact values (and for screen readers). */
   table: ChartTable;
   isEmpty?: boolean;
@@ -32,6 +34,7 @@ export const ChartCard: React.FC<ChartCardProps> = ({
   title,
   subtitle,
   legend,
+  summary,
   table,
   isEmpty = false,
   emptyText = 'No data yet.',
@@ -63,6 +66,19 @@ export const ChartCard: React.FC<ChartCardProps> = ({
           </div>
         )}
       </header>
+
+      {summary && summary.length > 0 && !isEmpty && (
+        <dl className={styles.summary}>
+          {summary.map((s) => (
+            <div key={s.label}>
+              <dt>{s.label}</dt>
+              <dd className={s.tone === 'positive' ? styles.toneUp : s.tone === 'negative' ? styles.toneDown : undefined}>
+                {s.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
 
       {legend && legend.length > 1 && !isEmpty && view === 'chart' && (
         <ul className={styles.legend}>

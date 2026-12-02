@@ -40,6 +40,14 @@
 .body { padding: 10px 16px 14px; flex: 1; min-width: 0; }
 .empty { margin: 0; padding: 32px 0; text-align: center; font-size: 13px; color: var(--text-muted); }
 
+/* ---------- Key figures under the title ---------- */
+.summary { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 10px 16px 0; padding: 0; }
+.summary div { display: flex; flex-direction: column; gap: 1px; }
+.summary dt { font-size: 11px; color: var(--text-muted); }
+.summary dd { margin: 0; font-size: 15px; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.toneUp { color: var(--accent-green) !important; }
+.toneDown { color: var(--accent-rose) !important; }
+
 /* ---------- Table view ---------- */
 .tableWrap { overflow-x: auto; }
 .table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
@@ -99,6 +107,8 @@
   outline: none;
 }
 .barRow { grid-template-columns: minmax(70px, 34%) minmax(0, 1fr) 48px; }
+.barRowShare { grid-template-columns: minmax(70px, 34%) minmax(0, 1fr) 84px; }
+.barShare { display: inline-block; min-width: 34px; margin-left: 6px; font-weight: 500; color: var(--text-muted); }
 .divRow { grid-template-columns: minmax(70px, 34%) minmax(0, 1fr) 48px; }
 .barRow:hover, .barRow:focus-visible,
 .divRow:hover, .divRow:focus-visible { background: #f8fafc; }

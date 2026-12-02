@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { sortNewest, type NewestSort } from "../../lib/sortNewest";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "../../lib/queryKeys";
 import { Header } from "../../components/Header";
@@ -40,6 +41,8 @@ import { usePageSize } from "../../lib/usePageSize";
 export default function FinancesPage() {
   const queryClient = useQueryClient();
   const [categoryFilter, setCategoryFilter] = useState<string>("");
+  // Newest added first by default, so an expense that was just added is at the top.
+  const [sortMode, setSortMode] = useState<NewestSort>("added");
 
   // Modals
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
@@ -149,7 +152,7 @@ export default function FinancesPage() {
   };
   const [pageSize, setPageSize] = usePageSize('expenses');
 
-  const filteredExpenses = expenses.filter(
+  const filteredExpenses = sortNewest(expenses as any[], sortMode, 'expenseDate').filter(
     (exp) =>
       exp.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (exp.description || "")
@@ -212,6 +215,17 @@ export default function FinancesPage() {
                 setCurrentPage(1);
               },
               options: withAllOption('All Categories', EXPENSE_CATEGORY_OPTIONS),
+            },
+            {
+              value: sortMode,
+              onChange: (value) => {
+                setSortMode(value as NewestSort);
+                setCurrentPage(1);
+              },
+              options: [
+                { value: 'added', label: 'Sort: Newest added' },
+                { value: 'date', label: 'Sort: Expense date (newest)' },
+              ],
             },
           ]}
           view={{ value: viewMode, onChange: setViewMode }}

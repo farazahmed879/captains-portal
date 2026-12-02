@@ -27,14 +27,13 @@ const SECTIONS = [
   { id: 'account', label: 'Account', hint: 'Role and linked player' },
   // Changes the sign-in page for everyone: admins and the super admin (the API agrees).
   { id: 'login-screen', label: 'Login screen', hint: 'Photo on the sign-in page', access: 'admin' },
-  // The whole database is in a backup, so only the super admin sees this section (the API agrees).
-  { id: 'backups', label: 'Backups', hint: 'Weekly backup, email & Drive', access: 'owner' },
+  // Admins can back up and see the history; only the super admin can download a file (the API agrees).
+  { id: 'backups', label: 'Backups', hint: 'Back up now, history, email & Drive', access: 'admin' },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]['id'];
 const ADMIN_ROLES: string[] = [UserRole.SUPER_ADMIN, UserRole.ADMIN];
 const canSee = (s: (typeof SECTIONS)[number], role?: string) =>
-  !('access' in s) ||
-  (s.access === 'owner' ? role === UserRole.SUPER_ADMIN : ADMIN_ROLES.includes(role || ''));
+  !('access' in s) || ADMIN_ROLES.includes(role || '');
 
 /** What the phone-notification switch says for each state of this device. */
 const PUSH_STATE_TEXT: Record<string, string> = {
@@ -112,7 +111,7 @@ export default function SettingsPage() {
             {current.id === 'preferences' && <PreferencesSection />}
             {current.id === 'account' && <AccountSection user={user} linked={linked} />}
             {current.id === 'login-screen' && <LoginScreenSection />}
-            {current.id === 'backups' && <BackupsSection />}
+            {current.id === 'backups' && <BackupsSection canDownload={user.role === UserRole.SUPER_ADMIN} />}
           </div>
         </div>
       </div>

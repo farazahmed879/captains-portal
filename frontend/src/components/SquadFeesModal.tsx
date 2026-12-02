@@ -11,7 +11,7 @@ import {
   Save,
 } from 'lucide-react';
 import { fetchApi } from '../lib/api';
-import { showToast, confirmDelete } from '../lib/alerts';
+import { showToast, confirmDelete, confirmDialog } from '../lib/alerts';
 import { PaymentMethod } from '../constants';
 import Link from 'next/link';
 import styles from './SquadFeesModal.module.css';
@@ -53,10 +53,23 @@ interface PlayerRowState {
   feeAssigned: number;
   feePaid: number;
   notes?: string;
+  /** 'no_show' = committed but did not come ("topi"); the fee still stands. */
+  attendance: 'played' | 'no_show';
   isDirty?: boolean;
 }
 
-type FilterTab = 'all' | 'squad' | 'paid' | 'pending' | 'topi' | 'available';
+type FilterTab = 'all' | 'squad' | 'paid' | 'pending' | 'unpaid' | 'topi' | 'available';
+
+const TOPI_NOTE = 'Topi: committed but did not come';
+const UNPAID_NOTE = 'Played, not paid';
+
+/** Saved attendance; records from before the field are a "topi" only if their note says so. */
+const attendanceOf = (payment: any): 'played' | 'no_show' =>
+  payment?.attendance === 'no_show' || payment?.attendance === 'played'
+    ? payment.attendance
+    : /\btopi\b/i.test(payment?.notes || '')
+    ? 'no_show'
+    : 'played';
 
 export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
   isOpen = true,
@@ -226,6 +239,7 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
           feeAssigned: Number(payment.feeAssigned) || 0,
           feePaid: Number(payment.feePaid) || 0,
           notes: payment.notes,
+          attendance: attendanceOf(payment),
           isDirty: false,
         };
       } else {
@@ -243,6 +257,7 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
           feeAssigned: defaultMatchFee,
           feePaid: defaultMatchFee,
           notes: undefined,
+          attendance: 'played',
           isDirty: false,
         };
       }
@@ -264,6 +279,7 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
         feeAssigned: Number(payment.feeAssigned) || 0,
         feePaid: Number(payment.feePaid) || 0,
         notes: payment.notes,
+        attendance: attendanceOf(payment),
         isDirty: false,
       };
     });
@@ -331,6 +347,7 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
     let paidCount = 0;
     let freeCount = 0;
     let topiCount = 0;
+    let unpaidCount = 0;
     let partialCount = 0;
     let dirtyCount = 0;
 
@@ -341,12 +358,14 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
         totalAssigned += Number(r.feeAssigned) || 0;
         totalCollected += Number(r.feePaid) || 0;
 
-        if (r.feeAssigned === 0 && r.feePaid === 0) {
+        if (r.attendance === 'no_show') {
+          topiCount++;
+        } else if (r.feeAssigned === 0 && r.feePaid === 0) {
           freeCount++;
         } else if (r.feePaid >= r.feeAssigned && r.feeAssigned > 0) {
           paidCount++;
         } else if (r.feeAssigned > 0 && r.feePaid === 0) {
-          topiCount++;
+          unpaidCount++;
         } else if (r.feePaid > 0 && r.feePaid < r.feeAssigned) {
           partialCount++;
         }
@@ -375,6 +394,7 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
       paidCount,
       freeCount,
       topiCount,
+      unpaidCount,
       partialCount,
       availableCount: Object.values(rows).filter((r) => !r.inSquad).length,
       dirtyCount: dirtyCount + (isMomDirty ? 1 : 0),
@@ -390,7 +410,12 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
       if (activeTab === 'paid' && (!r.inSquad || r.feePaid < r.feeAssigned || r.feeAssigned === 0))
         return false;
       if (activeTab === 'pending' && (!r.inSquad || r.feePaid >= r.feeAssigned)) return false;
-      if (activeTab === 'topi' && (!r.inSquad || r.feeAssigned === 0 || r.feePaid > 0)) return false;
+      if (activeTab === 'topi' && (!r.inSquad || r.attendance !== 'no_show')) return false;
+      if (
+        activeTab === 'unpaid' &&
+        (!r.inSquad || r.attendance === 'no_show' || r.feeAssigned === 0 || r.feePaid > 0)
+      )
+        return false;
       if (activeTab === 'available' && r.inSquad) return false;
 
       // Text search
@@ -480,6 +505,7 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
               feeAssigned: defaultMatchFee,
               feePaid: defaultMatchFee,
               notes: undefined,
+              attendance: 'played',
               isDirty: false,
             },
           };
@@ -519,6 +545,7 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
           feeAssigned: bulkAssigned,
           feePaid: bulkPaid,
           notes: undefined,
+          attendance: 'played',
           inSquad: true,
           isDirty: true,
         },
@@ -537,6 +564,7 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
           feeAssigned: 0,
           feePaid: 0,
           notes: undefined,
+          attendance: 'played',
           inSquad: true,
           isDirty: true,
         },
@@ -555,7 +583,28 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
           ...current,
           feeAssigned: fee,
           feePaid: 0,
-          notes: 'Topi / Defaulter',
+          notes: TOPI_NOTE,
+          attendance: 'no_show',
+          inSquad: true,
+          isDirty: true,
+        },
+      };
+    });
+  };
+
+  const setRowUnpaid = (id: string) => {
+    setRows((prev) => {
+      const current = prev[id];
+      if (!current) return prev;
+      const fee = bulkAssigned > 0 ? bulkAssigned : defaultMatchFee;
+      return {
+        ...prev,
+        [id]: {
+          ...current,
+          feeAssigned: fee,
+          feePaid: 0,
+          notes: UNPAID_NOTE,
+          attendance: 'played',
           inSquad: true,
           isDirty: true,
         },
@@ -612,6 +661,7 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
             feeAssigned: defaultMatchFee,
             feePaid: defaultMatchFee,
             notes: undefined,
+            attendance: 'played',
             isDirty: false,
           },
         }));
@@ -630,6 +680,7 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
           feeAssigned: defaultMatchFee,
           feePaid: defaultMatchFee,
           notes: undefined,
+          attendance: 'played',
           isDirty: false,
         },
       }));
@@ -648,6 +699,7 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
             feeAssigned: bulkAssigned,
             feePaid: bulkPaid,
             notes: undefined,
+            attendance: 'played',
             inSquad: true,
             isDirty: true,
           };
@@ -668,6 +720,7 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
             feeAssigned: 0,
             feePaid: 0,
             notes: undefined,
+            attendance: 'played',
             inSquad: true,
             isDirty: true,
           };
@@ -688,7 +741,30 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
             ...next[id],
             feeAssigned: fee,
             feePaid: 0,
-            notes: 'Topi / Defaulter',
+            notes: TOPI_NOTE,
+            attendance: 'no_show',
+            inSquad: true,
+            isDirty: true,
+          };
+        }
+      });
+      return next;
+    });
+  };
+
+  const applyBulkUnpaidToSelected = () => {
+    if (selectedIds.length === 0) return;
+    const fee = bulkAssigned > 0 ? bulkAssigned : defaultMatchFee;
+    setRows((prev) => {
+      const next = { ...prev };
+      selectedIds.forEach((id) => {
+        if (next[id]) {
+          next[id] = {
+            ...next[id],
+            feeAssigned: fee,
+            feePaid: 0,
+            notes: UNPAID_NOTE,
+            attendance: 'played',
             inSquad: true,
             isDirty: true,
           };
@@ -722,6 +798,7 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
               feePaid: Number(r.feePaid) || 0,
               paymentMethod: PaymentMethod.CASH,
               notes: r.notes || undefined,
+              attendance: r.attendance,
             }),
           })
         );
@@ -777,6 +854,20 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
   // Mark all squad match fees paid
   const handleMarkAllPaid = async () => {
     if (!matchId) return;
+    const owing = Object.values(rows).filter((r) => r.inSquad && r.feePaid < r.feeAssigned);
+    const topiOwing = owing.filter((r) => r.attendance === 'no_show').length;
+    const confirmed = await confirmDialog({
+      title: 'Clear all player dues?',
+      subtitle: match?.opponentTeam ? `Match vs ${match.opponentTeam}` : 'Squad fees',
+      text:
+        `${owing.length} ${owing.length === 1 ? 'player' : 'players'} will be marked as paid in full ` +
+        `(Rs. ${formatNumber(stats.pendingDues)} in total).` +
+        (topiOwing > 0 ? ` This includes ${topiOwing} topi ${topiOwing === 1 ? 'player' : 'players'}.` : '') +
+        (stats.dirtyCount > 0 ? ' Unsaved changes on this screen are not included; save them first.' : ''),
+      confirmButtonText: 'Yes, mark as paid',
+      cancelButtonText: 'Cancel',
+    });
+    if (!confirmed) return;
     try {
       setIsSaving(true);
       const res = await fetchApi<{ success: boolean; message?: string }>(
@@ -878,12 +969,21 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
           >
             Pending Dues{' '}
             <span className={styles.filterCountBadge}>
-              {stats.partialCount + stats.topiCount}
+              {stats.partialCount + stats.unpaidCount + stats.topiCount}
             </span>
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab('unpaid')}
+            className={`${styles.filterPill} ${activeTab === 'unpaid' ? styles.filterPillActive : ''}`}
+            title="Played the match but has not paid"
+          >
+            Unpaid <span className={styles.filterCountBadge}>{stats.unpaidCount}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab('topi')}
+            title="Committed to the match but did not come"
             className={`${styles.filterPill} ${activeTab === 'topi' ? styles.filterPillActive : ''}`}
           >
             Topi <span className={styles.filterCountBadge}>{stats.topiCount}</span>
@@ -924,13 +1024,26 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
 
             <Button
               type="button"
+              variant="secondary"
+              size="sm"
+              onClick={applyBulkUnpaidToSelected}
+              disabled={selectedIds.length === 0}
+              className={styles.btnBatch}
+              title="Played the match but has not paid: the fee stays due"
+            >
+              Unpaid (played)
+            </Button>
+
+            <Button
+              type="button"
               variant="danger"
               size="sm"
               onClick={applyBulkTopiToSelected}
               disabled={selectedIds.length === 0}
               className={styles.btnBatch}
+              title="Committed but did not come: the fee stays due, not counted as played"
             >
-              Topi (Rs. 0 Paid)
+              Topi (did not come)
             </Button>
           </div>
 
@@ -988,7 +1101,8 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
                 const tourMatches = tournamentStatsMap[row.playerId]?.count || 0;
                 const displayMatches = tourMatches > 0 ? tourMatches : row.matchesPlayed || 0;
                 const isFree = row.inSquad && row.feeAssigned === 0 && row.feePaid === 0;
-                const isTopi = row.inSquad && row.feeAssigned > 0 && row.feePaid === 0;
+                const isTopi = row.inSquad && row.attendance === 'no_show';
+                const isUnpaid = row.inSquad && !isTopi && row.feeAssigned > 0 && row.feePaid === 0;
                 const isPaid =
                   row.inSquad && row.feePaid >= row.feeAssigned && row.feeAssigned > 0;
                 const isPartial =
@@ -1075,8 +1189,14 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
                       )}
 
                       {isTopi && (
-                        <Badge variant="danger" className={styles.badgeStatus}>
+                        <Badge variant="danger" className={styles.badgeStatus} title="Committed but did not come">
                           TOPI
+                        </Badge>
+                      )}
+
+                      {isUnpaid && (
+                        <Badge variant="warning" className={styles.badgeStatus} title="Played but has not paid">
+                          UNPAID
                         </Badge>
                       )}
 
@@ -1165,13 +1285,19 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={() => setRowTopi(row.playerId)}
-                          title="Mark Topi: Rs. 0 Paid"
-                          className={`${styles.pillBtn} ${
-                            isTopi ? styles.pillBtnTopiActive : ''
-                          }`}
+                          onClick={() => setRowUnpaid(row.playerId)}
+                          title="Played but has not paid: the fee stays due"
+                          className={`${styles.pillBtn} ${isUnpaid ? styles.pillBtnUnpaidActive : ''}`}
                         >
-                          Topi 
+                          Unpaid
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRowTopi(row.playerId)}
+                          title="Topi: committed but did not come (the fee stays due, not counted as played)"
+                          className={`${styles.pillBtn} ${isTopi ? styles.pillBtnTopiActive : ''}`}
+                        >
+                          Topi
                         </button>
                         {/* On the match page MOM is managed in one place: the page's MOM card. */}
                         {!inline && (
@@ -1403,7 +1529,11 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
                   <strong className={styles.textGreen}>{stats.paidCount}</strong>
                 </div>
                 <div className={styles.squadBreakdownItem}>
-                  <span>Topi / Defaulters:</span>
+                  <span>Played, not paid:</span>
+                  <strong className={styles.textRose}>{stats.unpaidCount}</strong>
+                </div>
+                <div className={styles.squadBreakdownItem}>
+                  <span>Topi (did not come):</span>
                   <strong className={styles.textRose}>{stats.topiCount}</strong>
                 </div>
                 <div className={styles.squadBreakdownItem}>

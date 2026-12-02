@@ -1,0 +1,116 @@
+# Portainer stack: Portainer → Stacks → Add stack → Repository, "Compose path" = deploy/portainer-stack.yml.
+# Every setting is a Portainer "Environment variable" (see deploy/portainer.env.example); there is no
+# .env file on the server. MongoDB, API, web app and Caddy all run on this one server.
+#
+# Only Caddy is reachable from the internet (port 80, and 443 once SITE_ADDRESS is a domain). It sends
+# /api/* to the backend and everything else to the web app. MongoDB has no published port.
+# The web app calls the API at /api on its own address, so a new domain needs no rebuild.
+
+name: captains-portal
+
+services:
+  mongo:
+    image: mongo:8.0
+    # Single-node replica set: Prisma needs one for its writes. A replica set with a login also
+    # needs a shared key file, generated here once and kept in the mongo_config volume.
+    entrypoint:
+      - bash
+      - -c
+      - |
+        set -e
+        KEY=/data/configdb/replica.key
+        if [ ! -s "$$KEY" ]; then head -c 600 /dev/urandom | base64 | tr -d '\n' | head -c 756 > "$$KEY"; fi
+        chmod 400 "$$KEY"; chown mongodb:mongodb "$$KEY"
+        exec docker-entrypoint.sh mongod --replSet rs0 --bind_ip_all --keyFile "$$KEY" --wiredTigerCacheSizeGB 0.25
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:?Set MONGO_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?Set MONGO_PASSWORD}
+    volumes:
+      - mongo_data:/data/db
+      - mongo_config:/data/configdb
+    # Starts the replica set on first boot, then reports healthy once this node accepts writes.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet -u "$$MONGO_INITDB_ROOT_USERNAME" -p "$$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin
+          --eval "try { rs.status() } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }) }; print(db.hello().isWritablePrimary)"
+          | grep -q true
+      interval: 10s
+      timeout: 10s
+      start_period: 30s
+      retries: 12
+    restart: unless-stopped
+
+  backend:
+    build: ../backend
+    image: captains-portal-api
+    environment:
+      PORT: "5000"
+      NODE_ENV: production
+      MONGODB_URI: mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongo:27017/captains_portal?authSource=admin&replicaSet=rs0
+      DATABASE_URL: mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongo:27017/captains_portal?authSource=admin&replicaSet=rs0
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      # Backups: kept in the app_backups volume and sent to e-mail / Google Drive when those are set.
+      BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:-}
+      BACKUP_CRON: ${BACKUP_CRON:-0 2 * * *}
+      BACKUP_TIMEZONE: ${BACKUP_TIMEZONE:-Asia/Karachi}
+      BACKUP_SCHEDULE_ENABLED: ${BACKUP_SCHEDULE_ENABLED:-true}
+      BACKUP_KEEP_FILES: ${BACKUP_KEEP_FILES:-3}
+      BACKUP_EMAIL_TO: ${BACKUP_EMAIL_TO:-}
+      BACKUP_EMAIL_FROM: ${BACKUP_EMAIL_FROM:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      GOOGLE_DRIVE_CLIENT_ID: ${GOOGLE_DRIVE_CLIENT_ID:-}
+      GOOGLE_DRIVE_CLIENT_SECRET: ${GOOGLE_DRIVE_CLIENT_SECRET:-}
+      GOOGLE_DRIVE_REFRESH_TOKEN: ${GOOGLE_DRIVE_REFRESH_TOKEN:-}
+      GOOGLE_DRIVE_FOLDER_ID: ${GOOGLE_DRIVE_FOLDER_ID:-}
+      # Phone notifications (they also need HTTPS, i.e. a domain).
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+    volumes:
+      - app_backups:/app/backups
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ../frontend
+      args:
+        # Same origin as the site: Caddy routes /api to the backend, on the IP or on a domain.
+        NEXT_PUBLIC_API_URL: /api
+    image: captains-portal-web
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  caddy:
+    build:
+      context: ./portainer
+      dockerfile: Dockerfile.caddy
+    image: captains-portal-caddy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    environment:
+      # Empty -> plain HTTP on the server's IP. Your domain -> automatic HTTPS.
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      ACME_EMAIL: ${ACME_EMAIL:-admin@example.com}
+    volumes:
+      - caddy_data:/data # HTTPS certificates
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - backend
+    restart: unless-stopped
+
+volumes:
+  mongo_data: # the database itself: never delete
+  mongo_config:
+  app_backups:
+  caddy_data:
+  caddy_config:

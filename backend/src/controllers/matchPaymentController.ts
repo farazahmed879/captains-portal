@@ -1,3 +1,4 @@
+import { parseAttendance } from '../utils/attendance';
 import { Response } from 'express';
 import { AuthRequest } from '../middlewares/auth';
 import { MatchPayment } from '../models/MatchPayment';
@@ -9,6 +10,7 @@ import { notificationService } from '../services/notification.service';
 
 export const createPayment = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { matchId, playerId, feeAssigned, feePaid, paymentMethod, paymentDate, notes } = req.body;
+  const attendance = parseAttendance(req.body.attendance);
 
   if (!matchId || !playerId) {
     res.status(400).json({ success: false, message: 'Match ID and Player ID are required' });
@@ -49,6 +51,8 @@ export const createPayment = asyncHandler(async (req: AuthRequest, res: Response
       paymentMethod: paymentMethod || 'cash',
       paymentDate: paymentDate || (paid > 0 ? new Date() : undefined),
       notes,
+      // Only when sent: an older client saving a fee must not undo a "topi".
+      ...(attendance ? { attendance } : {}),
     },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   ).populate('playerId', 'name phone role jerseyNumber');
@@ -102,6 +106,8 @@ export const updatePayment = asyncHandler(async (req: AuthRequest, res: Response
   if (paymentDate) payment.paymentDate = new Date(paymentDate);
   if (notes !== undefined) payment.notes = notes;
   if (transactionRef !== undefined) payment.transactionRef = transactionRef;
+  const attendance = parseAttendance(req.body.attendance);
+  if (attendance) payment.attendance = attendance;
 
   await payment.save();
   await payment.populate('playerId', 'name phone role jerseyNumber');

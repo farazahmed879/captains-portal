@@ -83,6 +83,49 @@ bash deploy/import-from-atlas.sh 'mongodb+srv://USER:<YOUR_PASSWORD>@cluster0.xx
 Open `https://YOUR_DOMAIN`, sign in and check your data. Then remove the IP from Atlas; once you
 are sure everything is there, you can delete the Atlas cluster.
 
+## Deploying with Portainer (instead of steps 4–7)
+Portainer builds and runs the same four containers from GitHub, with every setting in Portainer's
+"Environment variables" (no `.env` files on the server). The file is `deploy/portainer-stack.yml`.
+
+**1. Swap (once, over SSH or the Droplet's web console).** Building the web app needs more than 1 GB:
+```bash
+fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+echo '/swapfile none swap sw 0 0' >> /etc/fstab
+```
+If the firewall (ufw) is on, allow the site: `ufw allow 80/tcp && ufw allow 443/tcp` (and Portainer's port, e.g. 9443).
+
+**2. Settings.** On your computer, copy `deploy/portainer.env.example`, fill it in
+(at least `MONGO_PASSWORD` and a new `JWT_SECRET`; keep `BACKUP_ENCRYPTION_KEY` and the `VAPID_*`
+keys the same as before). Leave `SITE_ADDRESS` empty until you have a domain.
+
+**3. Stack.** Portainer → Stacks → Add stack:
+- Name: `captains-portal`
+- Build method: **Repository**; URL `https://github.com/farazahmed879/captains-portal`,
+  reference `refs/heads/main`, compose path `deploy/portainer-stack.yml`.
+  Private repository: turn on Authentication with your GitHub user name and a personal access
+  token (fine-grained, this repository only, "Contents: read-only").
+- Environment variables: **Load variables from .env file** → your filled-in copy.
+- Deploy the stack. The first build takes 10–15 minutes on a 1 GB Droplet.
+
+**4. Open `http://YOUR_SERVER_IP`.** The database starts empty, so either:
+- bring over the data from Atlas (in Atlas → Network Access, allow the Droplet's IP first), over SSH:
+  ```bash
+  docker exec -i captains-portal-mongo-1 sh -c 'mongodump --quiet --uri="$1" --archive' _ 'mongodb+srv://USER:<YOUR_PASSWORD>@cluster0.xxxxx.mongodb.net/captains_portal' \
+    | docker exec -i captains-portal-mongo-1 sh -c 'mongorestore --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --archive --drop --nsFrom="captains_portal.*" --nsTo="captains_portal.*"'
+  docker restart captains-portal-backend-1
+  ```
+- or start fresh: Portainer → Containers → `captains-portal-backend-1` → Console → `node dist/seed.js`
+  (creates only the super admin and the test captain; it refuses to run if users exist).
+
+**Updating:** push to GitHub, then in Portainer open the stack → **Pull and redeploy** (tick
+"Re-pull image and redeploy"). **A domain later:** point its A record at the Droplet, set
+`SITE_ADDRESS` (e.g. `portal.your-club.com`) and `ACME_EMAIL` in the stack's variables, and
+redeploy: Caddy gets HTTPS by itself, nothing is rebuilt.
+
+Backups: the app backups are in the `captains-portal_app_backups` volume and go to e-mail / Google
+Drive as in step 8. The nightly `mongodump` (`db-backup.sh`) is part of the SSH setup only.
+Never delete the stack's volumes: `captains-portal_mongo_data` is the database.
+
 ## 8. Check the backups
 As super admin: **Settings → Backups → Back up now**. The row should show *Sent* for both e-mail
 and Google Drive, the e-mail should arrive with the encrypted file attached, and the file should

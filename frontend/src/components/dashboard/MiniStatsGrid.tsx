@@ -1,8 +1,10 @@
 import React from 'react';
 import Link from 'next/link';
 import { MiniStatsSkeleton } from '../ui/Skeleton';
-import styles from './MiniStatsGrid.module.css';
-import { formatNumber } from '../../lib/format';
+import { SegmentedBar } from '../charts';
+import { CHART_COLORS, TOURNAMENT_IN_COLORS } from '../../constants/charts';
+import { formatCurrency, formatSignedCurrency } from '../../lib/format';
+import { withAsUser } from '../../lib/viewAs';
 
 export interface MiniStatsGridProps {
   stats: {
@@ -22,6 +24,8 @@ export interface MiniStatsGridProps {
       reimbursedMatches?: number;
       totalSponsorInvested?: number;
       netSponsorship?: number;
+      totalPlayerFeeCollected?: number;
+      totalPlayerRefunds?: number;
     };
     summary?: {
       totalTournaments?: number;
@@ -29,150 +33,148 @@ export interface MiniStatsGridProps {
   } | null;
   isLoading?: boolean;
   className?: string;
+  /** Super admin looking at a user's dashboard: the money pages open for that user too. */
+  asUser?: string;
 }
 
-export const MiniStatsGrid: React.FC<MiniStatsGridProps> = ({ stats, isLoading = false, className = '' }) => {
+const pct = (part: number, whole: number) => (whole > 0 ? Math.max(0, Math.min(100, (part / whole) * 100)) : 0);
+
+/**
+ * The dashboard's money overview in three panels instead of a wall of cards:
+ * profit & loss (money in vs out on one scale), where the money came from (one whole split into
+ * parts), and what is still to collect / pay (two meters). Every figure links to its itemised page.
+ */
+export const MiniStatsGrid: React.FC<MiniStatsGridProps> = ({ stats, isLoading = false, className = '', asUser }) => {
   if (isLoading || !stats) {
     return <MiniStatsSkeleton className={className} />;
   }
 
-  const finances = stats?.finances;
-  const netPnl = finances?.netProfitLoss || 0;
-  const isProfitable = netPnl >= 0;
-  const tournamentCount = stats?.summary?.totalTournaments || 0;
-  const payable = finances?.totalPayableToOrganizers || 0;
-  const owingCount = finances?.tournamentsWithBalance || 0;
-  const reimbursedCount = finances?.reimbursedMatches || 0;
-  const sponsorReceived = finances?.totalSponsorInvested || 0;
-  const sponsorPaidOut = Math.max(0, sponsorReceived - (finances?.netSponsorship ?? sponsorReceived));
+  const f = stats.finances || {};
+  const link = (path: string) => withAsUser(path, asUser);
+  const moneyIn = f.totalReturns || 0;
+  const moneyOut = f.totalInvested || 0;
+  const net = f.netProfitLoss || 0;
+  const flowMax = Math.max(moneyIn, moneyOut);
+
+  // Money in = player fees (less refunds) + sponsorship (net) + prizes; the parts add up to Total Returns.
+  const sources = [
+    {
+      label: 'Player fees',
+      value: Math.max(0, (f.totalPlayerFeeCollected || 0) - (f.totalPlayerRefunds || 0)),
+      color: TOURNAMENT_IN_COLORS.playerFees,
+    },
+    { label: 'Sponsorship', value: Math.max(0, f.netSponsorship || 0), color: TOURNAMENT_IN_COLORS.sponsors },
+    { label: 'Tournament prizes', value: f.tournamentPrizesWon || 0, color: TOURNAMENT_IN_COLORS.tournamentPrize },
+    { label: 'Match prizes', value: f.matchPrizesWon || 0, color: TOURNAMENT_IN_COLORS.matchPrizes },
+  ];
+
+  const collected = f.collectionRate || 0;
+  const entryFees = f.totalEntryFees || 0;
+  const payable = f.totalPayableToOrganizers || 0;
+  const settledPct = pct(entryFees - Math.max(0, payable), entryFees);
+  const tournamentCount = stats.summary?.totalTournaments || 0;
+  const reimbursedCount = f.reimbursedMatches || 0;
 
   return (
-    <div className={`mini-stats-grid ${className}`.trim()}>
-      {/* Box 1: Total Invested (opens the itemised list of payments) */}
-      <Link href="/invested" className="mini-stat-card mini-stat-link" title="See every payment">
-        <div className="mini-stat-info">
-          <span className="mini-stat-label">Total Invested</span>
-          <span className="mini-stat-val">Rs. {formatNumber(finances?.totalInvested)}</span>
-          <span className="mini-stat-sub">Match Costs + Advances + Expenses</span>
+    <div className={`dash-overview ${className}`.trim()}>
+      {/* 1. Profit & loss: the headline figure, then money in vs out on one scale */}
+      <section className="dash-panel">
+        <Link href={link('/profit-loss')} className="dash-panel-head">
+          <span className="dash-panel-label">Net profit / loss</span>
+          <span className={`dash-hero ${net >= 0 ? 'is-up' : 'is-down'}`}>{formatSignedCurrency(net)}</span>
+          <span className="dash-panel-sub">
+            {net >= 0 ? 'Money in is ahead of money out' : 'Money out is ahead of money in'}
+          </span>
+        </Link>
+        <div className="dash-flow">
+          {[
+            { label: 'Money in', value: moneyIn, color: CHART_COLORS.moneyIn, href: '/returns' },
+            { label: 'Money out', value: moneyOut, color: CHART_COLORS.moneyOut, href: '/invested' },
+          ].map((row) => (
+            <Link
+              key={row.label}
+              href={link(row.href)}
+              className="dash-flow-row"
+              title={`${row.label}: ${formatCurrency(row.value)}`}
+            >
+              <span className="dash-flow-name">
+                <span className="dash-swatch" style={{ background: row.color }} aria-hidden />
+                {row.label}
+              </span>
+              <span className="dash-flow-value">{formatCurrency(row.value)}</span>
+              <span className="dash-flow-track">
+                <span className="dash-flow-bar" style={{ width: `${pct(row.value, flowMax)}%`, background: row.color }} />
+              </span>
+            </Link>
+          ))}
         </div>
-      </Link>
+      </section>
 
-      {/* Box 2: Total Returns (opens the itemised list of income) */}
-      <Link href="/returns" className="mini-stat-card mini-stat-link" title="See every return">
-        <div className="mini-stat-info">
-          <span className="mini-stat-label">Total Returns</span>
-          <span className={`mini-stat-val ${styles.greenValue}`}>
-            Rs. {formatNumber(finances?.totalReturns)}
-          </span>
-          <span className="mini-stat-sub">Sponsors + Prizes + Player Fees − Refunds</span>
+      {/* 2. Where the money came from: one whole split into parts */}
+      <section className="dash-panel">
+        <Link href={link('/returns')} className="dash-panel-head">
+          <span className="dash-panel-label">Money in</span>
+          <span className="dash-panel-value">{formatCurrency(moneyIn)}</span>
+          <span className="dash-panel-sub">Where it came from</span>
+        </Link>
+        {moneyIn > 0 ? (
+          <SegmentedBar segments={sources} />
+        ) : (
+          <p className="dash-panel-empty">Nothing received yet.</p>
+        )}
+        <div className="dash-panel-links">
+          <Link href={link('/prizes')}>Prizes {formatCurrency(f.totalPrizeMoney)}</Link>
+          <Link href="/sponsors">Sponsors {formatCurrency(f.totalSponsorInvested)}</Link>
         </div>
-      </Link>
+      </section>
 
-      {/* Box 3: Net Profit / Loss (opens the profit & loss ledger) */}
-      <Link href="/profit-loss" className="mini-stat-card mini-stat-link" title="See profit & loss">
-        <div className="mini-stat-info">
-          <span className="mini-stat-label">Net Profit / Loss</span>
-          <span
-            className={`mini-stat-val ${
-              isProfitable ? styles.profitValue : styles.roseValue
-            }`}
-          >
-            Rs. {formatNumber(netPnl)}
-          </span>
-          <span className="mini-stat-sub">
-            {isProfitable ? '+ Profitable Season' : '- Net Deficit'}
-          </span>
+      {/* 3. Still to collect and to pay: one meter each, against its own whole */}
+      <section className="dash-panel">
+        <div className="dash-panel-head is-static">
+          <span className="dash-panel-label">Collections &amp; dues</span>
+          <span className="dash-panel-sub">What is still open</span>
         </div>
-      </Link>
+        <div className="dash-meters">
+          <div className="dash-meter" title={`${collected}% of assigned player fees collected`}>
+            <div className="dash-meter-top">
+              <span>Player fees collected</span>
+              <strong>{collected}%</strong>
+            </div>
+            <span className="dash-meter-track">
+              <span className="dash-meter-fill" style={{ width: `${pct(collected, 100)}%` }} />
+            </span>
+            <div className="dash-meter-sub">Pending {formatCurrency(f.totalPendingDues)}</div>
+          </div>
 
-      {/* Box 4: Player Fee Collection */}
-      <div className="mini-stat-card">
-        <div className="mini-stat-info">
-          <span className="mini-stat-label">Player Fee Collection</span>
-          <span className={`mini-stat-val ${styles.neutralValue}`}>
-            {finances?.collectionRate || 0}%
-          </span>
-          <span className="mini-stat-sub">
-            Pending: Rs. {formatNumber(finances?.totalPendingDues)}
-          </span>
+          <Link href={link('/payable')} className="dash-meter is-link" title="See how the payable is worked out">
+            <div className="dash-meter-top">
+              <span>Entry fees settled</span>
+              <strong>{Math.round(settledPct)}%</strong>
+            </div>
+            <span className="dash-meter-track">
+              <span className="dash-meter-fill" style={{ width: `${settledPct}%` }} />
+            </span>
+            <div className="dash-meter-sub">
+              {payable > 0 ? (
+                <>
+                  <strong className="dash-due">{formatCurrency(payable)}</strong> payable
+                </>
+              ) : payable < 0 ? (
+                <>{formatCurrency(-payable)} in your favour</>
+              ) : (
+                'All settled'
+              )}{' '}
+              · of {formatCurrency(entryFees)} ({tournamentCount} {tournamentCount === 1 ? 'tournament' : 'tournaments'})
+            </div>
+            {(f.totalReimbursed || 0) > 0 && (
+              <div className="dash-meter-sub">
+                Reimbursed {formatCurrency(f.totalReimbursed)} ({reimbursedCount}{' '}
+                {reimbursedCount === 1 ? 'match' : 'matches'})
+              </div>
+            )}
+          </Link>
         </div>
-      </div>
-
-      {/* Sponsorship received from all sponsors */}
-      <Link href="/sponsors" className="mini-stat-card mini-stat-link" title="See all sponsors">
-        <div className="mini-stat-info">
-          <span className="mini-stat-label">Total Sponsorship</span>
-          <span className={`mini-stat-val ${styles.greenValue}`}>
-            Rs. {formatNumber(sponsorReceived)}
-          </span>
-          <span className="mini-stat-sub">
-            {sponsorPaidOut > 0
-              ? `Paid out Rs. ${formatNumber(sponsorPaidOut)} · Net Rs. ${formatNumber(finances?.netSponsorship)}`
-              : 'Received from sponsors'}
-          </span>
-        </div>
-      </Link>
-
-      {/* Prize money won (tournament prizes + match/MOM prizes) */}
-      <Link href="/prizes" className="mini-stat-card mini-stat-link" title="See prizes by tournament">
-        <div className="mini-stat-info">
-          <span className="mini-stat-label">Winning Prizes</span>
-          <span className={`mini-stat-val ${styles.greenValue}`}>
-            Rs. {formatNumber(finances?.totalPrizeMoney)}
-          </span>
-          <span className="mini-stat-sub">
-            Tournaments Rs. {formatNumber(finances?.tournamentPrizesWon)} · Matches Rs.{' '}
-            {formatNumber(finances?.matchPrizesWon)}
-          </span>
-        </div>
-      </Link>
-
-      {/* Tournament entry fees (the contract totals; payments are the advances/match costs) */}
-      <Link href="/tournaments" className="mini-stat-card mini-stat-link" title="See all tournaments">
-        <div className="mini-stat-info">
-          <span className="mini-stat-label">Tournament Entry Fees</span>
-          <span className={`mini-stat-val ${styles.neutralValue}`}>
-            Rs. {formatNumber(finances?.totalEntryFees)}
-          </span>
-          <span className="mini-stat-sub">
-            {tournamentCount} {tournamentCount === 1 ? 'tournament' : 'tournaments'}
-          </span>
-        </div>
-      </Link>
-
-      {/* Reimbursed: match costs deducted from tournament entry fees */}
-      <Link href="/matches" className="mini-stat-card mini-stat-link" title="Filter matches by Reimbursed">
-        <div className="mini-stat-info">
-          <span className="mini-stat-label">Reimbursed</span>
-          <span className={`mini-stat-val ${styles.neutralValue}`}>
-            Rs. {formatNumber(finances?.totalReimbursed)}
-          </span>
-          <span className="mini-stat-sub">
-            {reimbursedCount} {reimbursedCount === 1 ? 'match' : 'matches'} · deducted from entry fees
-          </span>
-        </div>
-      </Link>
-
-      {/* Still payable to organizers (entry fees not yet covered by payments, reimbursements and prizes) */}
-      <Link href="/payable" className="mini-stat-card mini-stat-link" title="See how the payable is worked out">
-        <div className="mini-stat-info">
-          <span className="mini-stat-label">Payable to Organizers</span>
-          <span
-            className={`mini-stat-val ${
-              payable > 0 ? styles.roseValue : payable < 0 ? styles.greenValue : styles.neutralValue
-            }`}
-          >
-            Rs. {formatNumber(Math.abs(payable))}
-          </span>
-          <span className="mini-stat-sub">
-            {payable > 0
-              ? `Net of surpluses · due in ${owingCount} ${owingCount === 1 ? 'tournament' : 'tournaments'}`
-              : payable < 0
-              ? 'In your favour (payments exceed entry fees)'
-              : 'All entry fees settled'}
-          </span>
-        </div>
-      </Link>
+      </section>
     </div>
   );
 };

@@ -110,7 +110,8 @@ export default function PlayersPage() {
   const isMobile = useIsMobile();
   const viewMode = isMobile ? 'table' : preferredView;
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'cleared'>('all');
-  const [sortBy, setSortBy] = useState<'name' | 'due' | 'matches'>('name');
+  // Newest first by default, so a player who was just added is at the top.
+  const [sortBy, setSortBy] = useState<'newest' | 'name' | 'due' | 'matches'>('newest');
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isBulkDeleting, setIsBulkDeleting] = useState<boolean>(false);
@@ -172,6 +173,10 @@ export default function PlayersPage() {
       .sort((a, b) => {
         if (sortBy === 'due') return (b.pendingDue || 0) - (a.pendingDue || 0);
         if (sortBy === 'matches') return (b.matchesPlayed || 0) - (a.matchesPlayed || 0);
+        if (sortBy === 'newest') {
+          const diff = new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+          if (diff !== 0) return diff;
+        }
         return (a.name || '').localeCompare(b.name || '');
       });
   }, [players, statusFilter, roleFilter, search, sortBy]);

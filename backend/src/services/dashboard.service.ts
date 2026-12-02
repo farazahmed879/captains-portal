@@ -143,9 +143,10 @@ const groupByTournament = (
 
 export class DashboardService {
   /**
-   * Which teams' data this user may see on the dashboard (super admins: all teams;
-   * everyone else: teams they captain or are enrolled in as a player), and the matching
-   * Prisma filter. Shared by the stats cards and the itemised money pages so they agree.
+   * Which teams' data this user may see on the dashboard: the teams they captain or are enrolled
+   * in as a player, and the matching Prisma filter. A super admin has no teams of their own, so
+   * their scope is empty; they look at a user's dashboard instead (see the controller's `asUser`).
+   * Shared by the stats cards, charts and the itemised money pages so they agree.
    */
   private async resolveScope(tenantId: string, user: Viewer, teamIdQuery?: string) {
     const isSuperAdmin = user.role === UserRole.SUPER_ADMIN;
@@ -159,7 +160,8 @@ export class DashboardService {
 
     let allowedTeamIds: string[] = [];
 
-    if (!isSuperAdmin) {
+    // Player accounts have no dashboard (they see only their own ledger), so no team money either.
+    if (!isSuperAdmin && user.role !== UserRole.PLAYER) {
       const currentUser = await userRepository.findById(user.id);
       let enrolledTeamIds: string[] = [];
 
@@ -184,9 +186,8 @@ export class DashboardService {
         Array.from(new Set(enrolledTeamIds))
       );
       allowedTeamIds = userTeams.map((t) => t.id);
-    } else {
-      allowedTeamIds = validTenantTeamIds;
     }
+    // A super admin has no teams: never the sum of every club's money.
 
     // Determine target team filter
     let teamFilter: any = {};
@@ -204,13 +205,17 @@ export class DashboardService {
   }
 
   async getStats(tenantId: string, user: Viewer, teamIdQuery?: string) {
-    const { isSuperAdmin, validTenantTeamIds, allowedTeamIds, teamFilter } =
+    const { allowedTeamIds, teamFilter } =
       await this.resolveScope(tenantId, user, teamIdQuery);
     const allActivePlayers = await playerRepository.findMany(tenantId, { isActive: true });
-    const validPlayerIds = allActivePlayers.map((p) => p.id);
+    // Only players of the teams this dashboard covers.
+    const scopeTeams = new Set(allowedTeamIds);
+    const validPlayerIds = allActivePlayers
+      .filter((p) => (p.teamIds || []).some((id) => scopeTeams.has(id)))
+      .map((p) => p.id);
 
     // 1. Teams & Players Counts
-    const totalTeams = isSuperAdmin ? validTenantTeamIds.length : allowedTeamIds.length;
+    const totalTeams = allowedTeamIds.length;
     const totalPlayers = validPlayerIds.length;
 
     // 2. Matches & Tournaments
@@ -361,6 +366,8 @@ export class DashboardService {
     );
 
     return {
+      // The teams this dashboard covers, so its widgets can list only those teams' records.
+      scope: { teamIds: allowedTeamIds },
       summary: {
         totalTeams,
         totalPlayers,

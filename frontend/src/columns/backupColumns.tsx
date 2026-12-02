@@ -50,15 +50,16 @@ const delivery = (d?: BackupRunRow['email']) =>
     '—'
   );
 
-/** Settings → Backups history. */
-export const getBackupColumns = ({ onDownload }: { onDownload: (run: BackupRunRow) => void }): Column<BackupRunRow>[] => [
+/** Settings → Backups history. Without onDownload (admins) there is no download column. */
+export const getBackupColumns = ({ onDownload }: { onDownload?: (run: BackupRunRow) => void }): Column<BackupRunRow>[] => {
+  const columns: Column<BackupRunRow>[] = [
   {
     header: 'When',
     render: (r) => (
       <div>
         <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{time(r.startedAt)}</div>
         <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
-          {r.trigger === 'scheduled' ? 'Weekly' : 'Manual'}
+          {r.trigger === 'scheduled' ? 'Scheduled' : 'Manual'}
           {r.encrypted ? ' · encrypted' : ' · not encrypted'}
         </div>
       </div>
@@ -81,7 +82,9 @@ export const getBackupColumns = ({ onDownload }: { onDownload: (run: BackupRunRo
   { header: 'Size', align: 'right', render: (r) => size(r.sizeBytes) },
   { header: 'Email', render: (r) => delivery(r.email) },
   { header: 'Drive', render: (r) => delivery(r.drive) },
-  {
+  ];
+  if (!onDownload) return columns;
+  columns.push({
     header: 'Actions',
     align: 'right',
     render: (r) =>
@@ -92,5 +95,6 @@ export const getBackupColumns = ({ onDownload }: { onDownload: (run: BackupRunRo
       ) : (
         <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Not on server</span>
       ),
-  },
-];
+  });
+  return columns;
+};

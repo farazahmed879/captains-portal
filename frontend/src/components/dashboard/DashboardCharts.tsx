@@ -32,6 +32,11 @@ export const DashboardCharts: React.FC<{ data: DashboardChartsData | null; isLoa
   const { monthly, spend, tournaments } = data;
   const months = monthly.length;
   const hasFlow = monthly.some((m) => m.in > 0 || m.out > 0);
+  const flowIn = monthly.reduce((acc, m) => acc + m.in, 0);
+  const flowOut = monthly.reduce((acc, m) => acc + m.out, 0);
+  const flowNet = flowIn - flowOut;
+  const spendTotal = spend.reduce((acc, s) => acc + s.amount, 0);
+  const tourNet = tournaments.reduce((acc, t) => acc + t.net, 0);
 
   return (
     <div className="dash-charts">
@@ -39,6 +44,11 @@ export const DashboardCharts: React.FC<{ data: DashboardChartsData | null; isLoa
         className="dash-chart-wide"
         title="Cash flow"
         subtitle={`Money in vs money out, last ${months} months`}
+        summary={[
+          { label: 'Money in', value: formatCurrency(flowIn) },
+          { label: 'Money out', value: formatCurrency(flowOut) },
+          { label: 'Net', value: formatSignedCurrency(flowNet), tone: flowNet >= 0 ? 'positive' : 'negative' },
+        ]}
         legend={[
           { label: 'Money in', color: CHART_COLORS.moneyIn },
           { label: 'Money out', color: CHART_COLORS.moneyOut },
@@ -60,20 +70,40 @@ export const DashboardCharts: React.FC<{ data: DashboardChartsData | null; isLoa
 
       <ChartCard
         title="Where the money went"
-        subtitle="All spending by category"
+        subtitle="All spending by category, share of the total"
+        summary={[{ label: 'Total spent', value: formatCurrency(spendTotal) }]}
         isEmpty={spend.length === 0}
         emptyText="No spending recorded yet."
         table={{
-          columns: ['Category', 'Amount'],
-          rows: spend.map((s) => [s.category, formatCurrency(s.amount)]),
+          columns: ['Category', 'Amount', 'Share'],
+          rows: spend.map((s) => [
+            s.category,
+            formatCurrency(s.amount),
+            (() => { const sh = spendTotal > 0 ? Math.round((s.amount / spendTotal) * 100) : 0; return `${sh === 0 && s.amount > 0 ? '<1' : sh}%`; })(),
+          ]),
         }}
       >
-        <BarList items={spend.map((s) => ({ label: s.category, value: s.amount }))} color={CHART_COLORS.moneyOut} />
+        <BarList
+          items={spend.map((s) => ({ label: s.category, value: s.amount }))}
+          color={CHART_COLORS.moneyOut}
+          showShare
+        />
       </ChartCard>
 
       <ChartCard
         title="Tournament profit / loss"
-        subtitle="Latest tournaments, money in − money out"
+        subtitle="Latest tournaments, money in − money out. Click one for details."
+        summary={[
+          {
+            label: `Net across ${tournaments.length}`,
+            value: formatSignedCurrency(tourNet),
+            tone: tourNet >= 0 ? 'positive' : 'negative',
+          },
+        ]}
+        legend={[
+          { label: 'Profit', color: CHART_COLORS.profit },
+          { label: 'Loss', color: CHART_COLORS.loss },
+        ]}
         isEmpty={tournaments.length === 0}
         emptyText="No tournament money recorded yet."
         table={{

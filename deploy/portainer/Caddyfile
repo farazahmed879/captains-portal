@@ -1,0 +1,27 @@
+# Caddy for the Portainer stack (deploy/portainer-stack.yml); this file is built into the image.
+# SITE_ADDRESS unset or ":80" -> plain HTTP on the server's IP. Set it to your domain
+# (e.g. portal.your-club.com, DNS pointing here) and Caddy gets and renews HTTPS by itself.
+{
+	email {$ACME_EMAIL:admin@example.com}
+}
+
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	# API (Express)
+	handle /api/* {
+		reverse_proxy backend:5000
+	}
+
+	# Website and portal (Next.js)
+	handle {
+		reverse_proxy frontend:3000
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
