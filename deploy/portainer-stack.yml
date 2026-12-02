@@ -1,6 +1,9 @@
 # Portainer stack: Portainer → Stacks → Add stack → Repository, "Compose path" = deploy/portainer-stack.yml.
 # Every setting is a Portainer "Environment variable" (see deploy/portainer.env.example); there is no
 # .env file on the server. MongoDB, API, web app and Caddy all run on this one server.
+# The API, web and Caddy images are built on a computer and pushed to Docker Hub
+# (deploy/build-and-push-images.sh); the server only downloads them. IMAGE_TAG (default "latest")
+# can pin a release to a git commit.
 #
 # Only Caddy is reachable from the internet (port 80, and 443 once SITE_ADDRESS is a domain). It sends
 # /api/* to the backend and everything else to the web app. MongoDB has no published port.
@@ -43,8 +46,8 @@ services:
     restart: unless-stopped
 
   backend:
-    build: ../backend
-    image: captains-portal-api
+    image: farazshaikh879/captains-portal-api:${IMAGE_TAG:-latest}
+    pull_policy: always
     environment:
       PORT: "5000"
       NODE_ENV: production
@@ -76,22 +79,17 @@ services:
     restart: unless-stopped
 
   frontend:
-    build:
-      context: ../frontend
-      args:
-        # Same origin as the site: Caddy routes /api to the backend, on the IP or on a domain.
-        NEXT_PUBLIC_API_URL: /api
-    image: captains-portal-web
+    # Built with NEXT_PUBLIC_API_URL=/api: the same image works on the IP or on any domain.
+    image: farazshaikh879/captains-portal-web:${IMAGE_TAG:-latest}
+    pull_policy: always
     depends_on:
       backend:
         condition: service_healthy
     restart: unless-stopped
 
   caddy:
-    build:
-      context: ./portainer
-      dockerfile: Dockerfile.caddy
-    image: captains-portal-caddy
+    image: farazshaikh879/captains-portal-caddy:${IMAGE_TAG:-latest}
+    pull_policy: always
     ports:
       - "80:80"
       - "443:443"

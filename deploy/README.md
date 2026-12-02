@@ -105,7 +105,7 @@ keys the same as before). Leave `SITE_ADDRESS` empty until you have a domain.
   Private repository: turn on Authentication with your GitHub user name and a personal access
   token (fine-grained, this repository only, "Contents: read-only").
 - Environment variables: **Load variables from .env file** → your filled-in copy.
-- Deploy the stack. The first build takes 10–15 minutes on a 1 GB Droplet.
+- Deploy the stack. It downloads the ready-made images from Docker Hub (a few minutes).
 
 **4. Open `http://YOUR_SERVER_IP`.** The database starts empty, so either:
 - bring over the data from Atlas (in Atlas → Network Access, allow the Droplet's IP first), over SSH:
@@ -117,8 +117,11 @@ keys the same as before). Leave `SITE_ADDRESS` empty until you have a domain.
 - or start fresh: Portainer → Containers → `captains-portal-backend-1` → Console → `node dist/seed.js`
   (creates only the super admin and the test captain; it refuses to run if users exist).
 
-**Updating:** push to GitHub, then in Portainer open the stack → **Pull and redeploy** (tick
-"Re-pull image and redeploy"). **A domain later:** point its A record at the Droplet, set
+**Updating:** the server does not build anything: the API, web and Caddy images are built on your
+computer and pushed to Docker Hub. Commit, then run `bash deploy/build-and-push-images.sh` (once:
+`docker login`), push to GitHub, and in Portainer open the stack → **Pull and redeploy** (tick
+"Re-pull image and redeploy"). To go back to an earlier release, set the stack variable
+`IMAGE_TAG` to that commit (e.g. `bf258b3`) and redeploy. **A domain later:** point its A record at the Droplet, set
 `SITE_ADDRESS` (e.g. `portal.your-club.com`) and `ACME_EMAIL` in the stack's variables, and
 redeploy: Caddy gets HTTPS by itself, nothing is rebuilt.
 

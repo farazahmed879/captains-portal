@@ -172,7 +172,6 @@ export default function SponsorsPage() {
     <>
       <Header
         title="Sponsors & Brand Grants"
-        subtitle="Manage Brand Sponsorships, Deliverables & Full Edit/Delete Capabilities"
       />
 
       <div className="content-body">
@@ -182,19 +181,16 @@ export default function SponsorsPage() {
             variant="blue"
             title="Total Sponsorship Inflow"
             value={`Rs. ${formatNumber(totalInvested)}`}
-            subtitle="Brand Partners Contributions"
           />
           <StatCard
             variant="rose"
             title="Payouts / Returns"
             value={`Rs. ${formatNumber(totalReturnsPaid)}`}
-            subtitle="Prize shares returned to sponsors"
           />
           <StatCard
             variant="emerald"
             title="Net Retained Team Fund"
             value={`Rs. ${formatNumber(netRetained)}`}
-            subtitle="Available club balance"
           />
         </div>
 

@@ -322,7 +322,6 @@ export const TournamentSponsorsSection: React.FC<TournamentSponsorsSectionProps>
           setPickerSponsorId('');
         }}
         title={`Add Sponsor Funds — ${tournament.name}`}
-        subtitle="Choose the sponsor who is contributing money to this tournament"
         maxWidth="520px"
         footer={
           <>

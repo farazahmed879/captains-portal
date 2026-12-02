@@ -115,7 +115,7 @@ export default function SponsorDetailPage() {
   if (loading) {
     return (
       <div>
-        <Header title="Sponsor Profile" subtitle="Sponsorship grants, payouts & transaction ledger" />
+        <Header title="Sponsor Profile" />
         <div className="content-body"><DetailPageSkeleton /></div>
       </div>
     );
@@ -135,7 +135,6 @@ export default function SponsorDetailPage() {
     <>
       <Header
         title={`${sponsor.sponsorName} - Profile`}
-        subtitle="Sponsor Investment Profile, Contract Terms & Return Payout Ledger"
       />
 
       <div className="content-body">

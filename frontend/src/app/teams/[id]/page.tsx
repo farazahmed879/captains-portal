@@ -88,7 +88,6 @@ export default function TeamProfilePage() {
       <>
         <Header
           title="Team Profile"
-          subtitle="Complete Team Franchise Details, Squad Roster, Match Record & Tournaments"
         />
         <div className="content-body">
           <DetailPageSkeleton />
@@ -111,7 +110,6 @@ export default function TeamProfilePage() {
     <>
       <Header
         title={`${team.name} - Profile`}
-        subtitle="Complete Team Franchise Details, Squad Roster, Match Record & Tournaments"
       />
 
       <div className="content-body">

@@ -99,7 +99,7 @@ export function MatchMomStrip({ matchData, onEditMom }: MatchMomStripProps) {
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#64748b' }}>
-        <span>Won this match? Record organizer Man of the Match (MOM) cash prize.</span>
+        <span>Man of the Match</span>
       </div>
       <Button
         variant="secondary"

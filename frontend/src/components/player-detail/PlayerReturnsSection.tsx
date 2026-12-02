@@ -35,9 +35,6 @@ export function PlayerReturnsSection({
           <h2 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
             Returns, Refunds & Payouts
           </h2>
-          <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: '2px' }}>
-            Track fee refunds, prize money shares, and sponsor funds distributed back to {playerName}
-          </div>
         </div>
 
         {canManage && (

@@ -101,7 +101,7 @@ export default function MatchDetailPage() {
   if (loading) {
     return (
       <div>
-        <Header title="Match Details" subtitle="Match scorecard, itemized ground expenses & squad collection ledger" />
+        <Header title="Match Details" />
         <div className="content-body"><DetailPageSkeleton /></div>
       </div>
     );
@@ -119,7 +119,6 @@ export default function MatchDetailPage() {
     <>
       <Header
         title={`Match vs ${matchData.opponentTeam}`}
-        subtitle="Match scorecard, itemized ground expenses & squad collection ledger"
       />
 
       <div className="content-body">

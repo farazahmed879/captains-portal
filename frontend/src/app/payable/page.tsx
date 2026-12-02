@@ -64,7 +64,6 @@ export default function PayablePage() {
     <>
       <Header
         title="Payable to Organizers"
-        subtitle="What is still owed on each tournament's entry fee, and how it is worked out."
       />
 
       <div className="content-body">

@@ -738,6 +738,10 @@
   .rightCol {
     position: static;
   }
+  /* One column: stats & MOM above the player list */
+  .statsFirstOnPhone .rightCol {
+    order: -1;
+  }
   .tableCard {
     overflow-x: auto;
   }

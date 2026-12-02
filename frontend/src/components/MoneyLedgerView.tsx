@@ -142,7 +142,6 @@ export const MoneyLedgerView: React.FC<{ kind: MoneyLedgerKind }> = ({ kind }) =
                   <strong>{rupees(data?.totalOut || 0)}</strong>
                 </div>
               )}
-              <div style={{ fontSize: '12.5px', color: 'var(--text-muted)', marginTop: '2px' }}>{copy.subtitle}</div>
             </div>
             <div style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
               {items.length} item{items.length === 1 ? '' : 's'}

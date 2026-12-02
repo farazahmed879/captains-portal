@@ -16,6 +16,7 @@ interface TeamTabBarProps {
 export function TeamTabBar({ activeTab, onChange, playerCount, matchCount, tournamentCount }: TeamTabBarProps) {
   return (
     <div
+      className="detail-tabs"
       style={{
         display: 'flex',
         gap: '10px',

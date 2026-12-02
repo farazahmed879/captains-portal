@@ -91,7 +91,6 @@ export default function PlayerProfilePage() {
       <>
         <Header
           title="Player Profile & Ledger"
-          subtitle="Match fee history, dues collection, and performance records"
         />
         <div className="content-body">
           <DetailPageSkeleton />
@@ -112,7 +111,6 @@ export default function PlayerProfilePage() {
     <>
       <Header
         title="Player Profile & Ledger"
-        subtitle="Match fee history, dues collection, and performance records"
       />
 
       <div className="player-detail-compact-container">

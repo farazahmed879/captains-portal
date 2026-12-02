@@ -192,7 +192,6 @@ export default function TeamsPage() {
     <>
       <Header
         title="My Teams & Squad Management"
-        subtitle="Manage Separate Club Teams (Hard Ball, Tape Ball) & Opponent Teams"
       />
 
       <div className="content-body">

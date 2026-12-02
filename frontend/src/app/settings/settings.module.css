@@ -119,8 +119,7 @@
   .nav {
     position: static;
     flex-direction: row;
-    overflow-x: auto;
-    scrollbar-width: none;
+    flex-wrap: wrap;
     padding: 4px;
   }
   .nav::-webkit-scrollbar { display: none; }

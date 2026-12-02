@@ -80,7 +80,6 @@ export const ExtraPaymentModal: React.FC<ExtraPaymentModalProps> = ({ isOpen, on
       isOpen={isOpen}
       onClose={onClose}
       title={`Add Extra Payment — ${tournament.name}`}
-      subtitle="Record an additional tournament payment (organizer installment, ball/umpire fee, etc.)"
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>

@@ -153,7 +153,6 @@ export default function TournamentsPage() {
     <>
       <Header
         title="Tournaments & Leagues Financials"
-        subtitle="Manage Tournament Entries, Prize Returns, Dedicated Sponsors & Edit/Delete Records"
       />
 
       <div className="content-body">

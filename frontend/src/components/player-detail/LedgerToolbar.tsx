@@ -49,9 +49,6 @@ export function LedgerToolbar({ ledger, playerName, canManage, pendingDue, onCle
           <h2 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
             Tournament Ledgers ({tournamentGroups.length})
           </h2>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-            Individual ledger box for each tournament played by {playerName}
-          </div>
         </div>
 
         {/* Status Tabs */}

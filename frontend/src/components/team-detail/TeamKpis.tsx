@@ -21,7 +21,6 @@ export function TeamKpis({ players, matches, tournaments, stats }: TeamKpisProps
         variant="blue"
         title="Active Squad"
         value={`${players.length} Players`}
-        subtitle="Registered Squad Members"
       />
       <StatCard
         variant="emerald"
@@ -33,7 +32,6 @@ export function TeamKpis({ players, matches, tournaments, stats }: TeamKpisProps
         variant="amber"
         title="Tournaments"
         value={`${tournaments.length} Seasons`}
-        subtitle="Participated Leagues"
       />
       <StatCard
         variant="purple"

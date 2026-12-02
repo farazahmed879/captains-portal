@@ -59,7 +59,6 @@ export const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, isP
       isOpen={isOpen}
       onClose={onClose}
       title="Add New User Account"
-      subtitle="Add a captain, treasurer, viewer or admin. Players get sign-in from their own profile."
       maxWidth="500px"
       footer={
         <>

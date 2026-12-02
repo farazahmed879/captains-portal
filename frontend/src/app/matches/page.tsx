@@ -272,7 +272,6 @@ export default function MatchesPage() {
     <>
       <Header
         title="Matches, Ground Costs & Collections"
-        subtitle="Complete Match Records Across All Tournaments with Editable & Delete Options"
       />
 
       <div className="content-body">

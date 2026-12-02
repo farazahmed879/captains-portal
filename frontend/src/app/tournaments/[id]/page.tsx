@@ -87,7 +87,7 @@ export default function TournamentDetailPage() {
   if (loading) {
     return (
       <div>
-        <Header title="Tournament Profile" subtitle="League matches, prize ROI, and squad expenditures" />
+        <Header title="Tournament Profile" />
         <div className="content-body"><DetailPageSkeleton /></div>
       </div>
     );
@@ -108,7 +108,6 @@ export default function TournamentDetailPage() {
     <>
       <Header
         title={`${tournament.name} - Profile`}
-        subtitle="Complete Tournament Ledger, Financial ROI, Matches & Dedicated Sponsors"
       />
 
       <div className="content-body">

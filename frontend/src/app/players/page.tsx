@@ -204,7 +204,6 @@ export default function PlayersPage() {
     <>
       <Header
         title="Player Rosters & Payment Ledgers"
-        subtitle="Manage Player Profiles, Fees Assigned vs Paid, and Edit/Delete Player Details"
       />
 
       <div className="content-body">

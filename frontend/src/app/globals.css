@@ -6765,3 +6765,50 @@ a.dash-panel-head:hover .dash-panel-label { color: var(--text-primary); }
 }
 .input-clear-btn:hover { background: #f1f5f9; color: var(--text-primary); }
 .input-clear-btn:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 1px; }
+
+/* ===== Phones: nothing scrolls sideways; tabs fit the screen ===== */
+/* A table box with fixed headings scrolls inside itself on wide screens only. */
+.sticky-head-scroll { max-height: 440px; }
+/* Phone list rows: a cell's own max-width (e.g. 200px) never pushes into the figure beside it. */
+.mlist-primary * { max-width: 100% !important; }
+.mlist-summary { min-width: 0; }
+
+@media (max-width: 768px) {
+  .sticky-head-scroll { max-height: none; overflow: visible; }
+}
+
+@media (max-width: 640px) {
+  /* Detail-page tabs: equal columns across the screen, long names on two lines */
+  .detail-tabs {
+    display: grid !important;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 4px !important;
+    width: 100%;
+    overflow: visible !important;
+  }
+  .detail-tabs > button,
+  .detail-tabs > .btn {
+    width: 100%;
+    min-width: 0;
+    height: auto !important;
+    min-height: 38px;
+    padding: 6px 4px !important;
+    justify-content: center;
+    text-align: center;
+    white-space: normal !important;
+    line-height: 1.25;
+    font-size: 12px !important;
+  }
+  /* The tab's action (e.g. Schedule Match) takes the full width under the tabs */
+  .detail-tabs-row > :last-child:not(.detail-tabs) { width: 100%; }
+  .detail-tabs-row > :last-child:not(.detail-tabs) .btn { width: 100%; }
+
+  /* List-page segmented tabs (My / Opponent / All…) share the width instead of scrolling */
+  .ledger-tab-group,
+  .filter-bar .ledger-tab-group { overflow: visible !important; height: auto; min-height: 40px; }
+  .ledger-tab { flex: 1 1 0; min-width: 0; padding: 6px 4px; justify-content: center; text-align: center; white-space: normal; line-height: 1.2; }
+
+  /* Dashboard widget buttons wrap to a second line instead of scrolling */
+  .widget-pill-group { flex-wrap: wrap !important; overflow: visible !important; }
+}

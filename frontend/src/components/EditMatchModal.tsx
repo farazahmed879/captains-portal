@@ -262,7 +262,6 @@ export const EditMatchModal: React.FC<EditMatchModalProps> = ({
           ? `Edit Match — ${selectedTeamName} vs ${selectedOpponentTeam || match.opponentTeam || "Opponent"}`
           : "Edit Match"
       }
-      subtitle="Modify club team, opponent team, venue ground, fee assignment, and result"
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>

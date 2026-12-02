@@ -171,7 +171,6 @@ export default function FinancesPage() {
     <>
       <Header
         title="Team Expenditures & Financial Ledger"
-        subtitle="Manage Kits Manufacturing, Caps, Floppies, Marketing & Edit/Delete Expenses"
       />
 
       <div className="content-body">

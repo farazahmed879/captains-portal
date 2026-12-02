@@ -53,7 +53,7 @@ export function TournamentTabBar({
             transition: 'all 0.15s ease',
           }}
         >
-          <span>Tournament Matches ({matchesCount})</span>
+          <span>Matches ({matchesCount})</span>
         </button>
 
         <button
@@ -95,7 +95,7 @@ export function TournamentTabBar({
             transition: 'all 0.15s ease',
           }}
         >
-          <span>Dedicated Sponsors & Ledger ({sponsorsCount})</span>
+          <span>Sponsors &amp; Ledger ({sponsorsCount})</span>
         </button>
       </div>
 

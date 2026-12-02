@@ -17,7 +17,7 @@ export function TournamentMatchesTab({ matches, handleOpenMatchExpense, handleOp
   return (
     <div style={{ marginBottom: '20px' }}>
       {/* The rows scroll inside this box while the column headings stay at its top. */}
-      <div className="sticky-head-scroll" style={{ maxHeight: '440px', border: '1px solid var(--border-color)', borderRadius: '8px', background: '#ffffff' }}>
+      <div className="sticky-head-scroll" style={{ border: '1px solid var(--border-color)', borderRadius: '8px', background: '#ffffff' }}>
         <DataTable
           className="compact-table"
           data={matches}

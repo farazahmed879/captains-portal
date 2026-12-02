@@ -167,7 +167,6 @@ export const MatchExpenseModal: React.FC<MatchExpenseModalProps> = ({
       onClose={onClose}
       maxWidth="560px"
       title={`Match Fee — vs ${opponentName}`}
-      subtitle="Record or update the ground fee & organizer expenses paid for this match"
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
@@ -228,9 +227,6 @@ export const MatchExpenseModal: React.FC<MatchExpenseModalProps> = ({
             {...register('groundCost', { valueAsNumber: true })}
             autoFocus
           />
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-            Fee paid to tournament organizer or ground manager to play this match.
-          </div>
         </div>
 
         {/* Organizer Reimbursement & Entry Fee Deduction */}

@@ -1354,9 +1354,7 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
           <span className={styles.modalFooterDirty}>
             • {stats.dirtyCount} unsaved change{stats.dirtyCount === 1 ? '' : 's'}
           </span>
-        ) : (
-          <span>All changes saved to ledger</span>
-        )}
+        ) : null}
       </div>
       <div className={styles.modalFooterActions}>
         {onCloseFooter && (
@@ -1396,7 +1394,8 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
   const ledgerBody = (
     <div className={styles.container}>
       {/* Two-Column Grid */}
-      <div className={styles.twoColGrid}>
+      {/* In the popup on a phone the stats & MOM come first, then the player list. */}
+      <div className={`${styles.twoColGrid} ${inline ? '' : styles.statsFirstOnPhone}`.trim()}>
         {/* COLUMN 1: Unified Players List (Main Column) */}
         <div className={`${styles.leftCol} ${inline ? styles.leftColCard : ''}`}>
           {/* Collapsible header (match page only); collapsed shows a one-line summary */}
@@ -1707,7 +1706,6 @@ export const SquadFeesModal: React.FC<SquadFeesModalProps> = ({
       onClose={onClose || (() => {})}
       maxWidth="1200px"
       title={title}
-      subtitle="Unified squad ledger — assign, edit, and track player match fees & financials"
       footer={renderFooter(onClose)}
     >
       {ledgerBody}

@@ -112,7 +112,6 @@ export const EditMomModal: React.FC<EditMomModalProps> = ({
       onClose={onClose}
       maxWidth="500px"
       title={`Man of the Match — vs ${opponentName}`}
-      subtitle="Organizer Man of the Match (MOM) cash prize & player award"
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
@@ -160,9 +159,6 @@ export const EditMomModal: React.FC<EditMomModalProps> = ({
             <div style={{ fontSize: '13px', fontWeight: 700, color: '#334155' }}>
               Organizer MOM Cash Prize
             </div>
-            <div style={{ fontSize: '11.5px', color: '#334155', marginTop: '2px' }}>
-              Cash prize awarded to the best player by the tournament organizers.
-            </div>
           </div>
         </div>
 
@@ -188,9 +184,6 @@ export const EditMomModal: React.FC<EditMomModalProps> = ({
             {...register('momPrizeMoney', { valueAsNumber: true })}
             autoFocus
           />
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-            Enter cash prize given by the organizer (e.g. Rs. 1,000, Rs. 2,000, Rs. 5,000).
-          </div>
         </div>
 
         {/* Performance Details */}
