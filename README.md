@@ -32,7 +32,7 @@ A production-ready sports team, player ledger, tournament ROI, and financial tra
 ## 🚀 Quick Setup Instructions
 
 ### 1. Configure MongoDB Password
-Open [backend/.env](file:///d:/Captains%20Portal/backend/.env) and replace `<YOUR_PASSWORD>` with your MongoDB Atlas password:
+Open `backend/.env` and replace `<YOUR_PASSWORD>` with your MongoDB Atlas password:
 ```env
 PORT=5000
 MONGODB_URI=mongodb+srv://USER:<YOUR_PASSWORD>@cluster0.xxxxx.mongodb.net/captains_portal?retryWrites=true&w=majority
