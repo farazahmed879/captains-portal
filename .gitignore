@@ -16,3 +16,6 @@ node_modules/
 
 # Filled-in Portainer stack variables (secrets)
 *.portainer.env
+
+# Editor settings (personal)
+.vscode/
