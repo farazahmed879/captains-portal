@@ -5,6 +5,9 @@
 # Each image is tagged with the current git commit and with "latest". The stack uses "latest"
 # unless IMAGE_TAG is set in Portainer, so a release can be pinned or rolled back by commit.
 set -euo pipefail
+# Git Bash on Windows rewrites arguments that start with "/" into Windows paths
+# (NEXT_PUBLIC_API_URL=/api became C:/Program Files/Git/api). Turn that off.
+export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/.."
 
 REPO="${DOCKER_REPO:-farazshaikh879}"
